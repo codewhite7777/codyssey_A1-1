@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>쇼핑몰 단골 찾기 · 과제 설명</title>
+<!-- 과제 이해 → 분석 흐름 순서로, 한 장면에 한 주제씩 보여 줍니다. 파일 하나로 동작합니다.
+     주소 끝 #step-N 으로 N번째 장면에서 바로 엽니다.
+     숫자는 data/raw/transactions.csv.gz 에서 계산한 실제 값이고, "예시"라고 적힌 것만 설명용입니다. -->
+<style>
+  :root { --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb; --on: #2563eb; --onbg: #eff6ff; --bad: #b4232f; --badbg: #fde2e4; --ok: #15803d; --okbg: #e7f6ec; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; color: var(--ink); background: #fff; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 20px 20px 84px; }
+  code, .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+  /* 위쪽: 전체 흐름 목차 */
+  .rail { display: grid; gap: 6px; margin-bottom: 20px; width: min(1160px, calc(100vw - 40px)); position: relative; left: 50%; transform: translateX(-50%); }
+  .grp { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; }
+  .grp h3 { margin: 0; flex: none; width: 72px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .grp ol { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; }
+  .grp li { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; color: var(--ink); background: #f3f4f6; cursor: pointer; }
+  .grp li.cur { background: var(--on); color: #fff; }
+
+  /* 장면 */
+  .part { color: var(--on); font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+  h2 { font-size: 30px; margin: 0 0 18px; line-height: 1.3; }
+  .scene { animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .in { animation: pop .4s ease var(--d, 0s) both; }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* 그림 아래 설명 칸 */
+  .cap { margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; padding: 16px 22px; min-height: 120px; }
+  .cap .ph { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: var(--on); }
+  .cap .dots { display: flex; gap: 5px; }
+  .cap .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .cap .dots i.past { background: #93c5fd; }
+  .cap .dots i.cur { background: var(--on); }
+  .cap h3 { margin: 6px 0; font-size: 21px; }
+  .cap p { margin: 0; font-size: 17px; line-height: 1.65; word-break: keep-all; }
+  .cap b, .say b { color: var(--on); }
+  .cap code, .cards code, .tbl code { font-size: .9em; background: #f3f4f6; border-radius: 5px; padding: 1px 5px; }
+
+  /* 한 줄 정리 */
+  .tell { margin-top: 18px; border-left: 4px solid var(--on); background: var(--onbg); padding: 12px 16px; border-radius: 0 10px 10px 0; font-size: 16.5px; line-height: 1.6; word-break: keep-all; }
+  .tell i { font-style: normal; color: var(--on); font-weight: 700; margin-right: 8px; font-size: 13px; }
+
+  /* 흐름 한 줄: 칸이 왼쪽부터 차례로 나타난다 */
+  .flow { display: flex; align-items: stretch; gap: 10px; margin-bottom: 14px; }
+  .flow span { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; border: 1px solid var(--line); border-radius: 12px; padding: 14px 10px; font-size: 15.5px; font-weight: 600; line-height: 1.4; word-break: keep-all; }
+  .flow span.last { border-color: var(--on); background: var(--onbg); color: var(--on); }
+  .flow b { align-self: center; color: var(--on); font-size: 20px; }
+
+  /* 카드 묶음 */
+  .cards { display: grid; gap: 12px; }
+  .cards.c2 { grid-template-columns: 1fr 1fr; }
+  .cards.c3 { grid-template-columns: repeat(3, 1fr); }
+  .cards > div { border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .cards > div.on { border-color: var(--on); background: var(--onbg); }
+  .cards > div.no { border-color: #f3a5a5; background: #fef6f6; }
+  .cards h5 { margin: 0 0 6px; font-size: 16.5px; }
+  .cards .on h5 { color: var(--on); }
+  .cards .no h5 { color: var(--bad); }
+  .cards p { margin: 0; font-size: 15px; line-height: 1.6; color: #374151; word-break: keep-all; }
+  .cards .k { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+  .cards .big { display: block; font-size: 26px; font-weight: 800; color: var(--on); margin: 2px 0; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; margin-left: 6px; vertical-align: 2px; }
+  .badge.done { background: var(--okbg); color: var(--ok); }
+  .badge.todo { background: #f3f4f6; color: var(--muted); }
+
+  /* 표 */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 15px; border: 1px solid var(--line); }
+  .tbl th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 600; background: #f9fafb; padding: 9px 12px; }
+  .tbl td { padding: 10px 12px; border-top: 1px solid var(--line); word-break: keep-all; }
+  .tbl td.m { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; }
+  .tbl td.empty { color: var(--muted); font-style: italic; }
+  .tbl tr.hl td { background: var(--onbg); }
+  .tbl tr.hl td:first-child { box-shadow: inset 3px 0 0 var(--on); }
+  /* 이상한 줄: 잠시 뒤 빨갛게 표시된다 */
+  .tbl tr.flag td { animation: flag .6s ease var(--d, .6s) both; }
+  @keyframes flag { from { background: transparent; } to { background: var(--badbg); } }
+  .tbl tr.flag td.why { animation: flag .6s ease var(--d, .6s) both, why .6s ease var(--d, .6s) both; }
+  @keyframes why { from { color: transparent; } to { color: var(--bad); } }
+  .tbl td.why { font-weight: 700; font-size: 13.5px; }
+  .tbl tr.out td { opacity: .35; text-decoration: line-through; }
+  /* 빈칸이 채워진다 */
+  .tbl td.fill { animation: fill 1s ease var(--d, 1.2s) both; font-weight: 700; color: var(--on); }
+  @keyframes fill { 0% { color: transparent; background: #fff; } 100% { color: var(--on); background: var(--onbg); } }
+
+  /* 영수증 → 표 한 줄 */
+  .rcpt { display: grid; grid-template-columns: 250px 40px 1fr; align-items: center; }
+  .paper { background: #fffdf7; border: 1px solid #e8e2cf; border-radius: 6px; padding: 16px 18px; font: 13.5px/1.75 ui-monospace, Menlo, Consolas, monospace; box-shadow: 0 1px 0 #e8e2cf; }
+  .paper .hd { text-align: center; font-weight: 700; border-bottom: 1px dashed #cfc7ad; padding-bottom: 6px; margin-bottom: 6px; }
+  .paper .row { display: flex; justify-content: space-between; gap: 8px; }
+  .rcpt > b { text-align: center; color: var(--on); font-size: 24px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cols div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+  .cols div i { font-style: normal; font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  .cols div span { color: #374151; text-align: right; word-break: keep-all; }
+  .cols div.key { border-color: var(--on); background: var(--onbg); }
+  .cols div.key i { color: var(--on); }
+
+  /* 막대: 줄어드는 길이 */
+  .bars { display: grid; gap: 10px; }
+  .bar { display: grid; grid-template-columns: 150px 1fr 110px; align-items: center; gap: 12px; font-size: 15px; }
+  .bar .tr { height: 26px; background: #f3f4f6; border-radius: 6px; overflow: hidden; }
+  .bar .tr i { display: block; height: 100%; background: var(--on); border-radius: 6px; width: var(--w); animation: grow 1s ease var(--d, 0s) both; }
+  .bar.cut .tr i { background: #f3a5a5; }
+  @keyframes grow { from { width: 0; } }
+  .bar > b { text-align: right; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14.5px; }
+
+  /* IQR 수직선 */
+  .iqr { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 14px; }
+  .iqr text { font-size: 13px; fill: var(--muted); text-anchor: middle; }
+  .iqr .lbl { font-size: 14px; font-weight: 700; fill: var(--on); }
+  .iqr .lbl.bad { fill: var(--bad); }
+  .iqr .axis { stroke: #c3c8d0; stroke-width: 2; }
+  .iqr .dot { fill: #9ca3af; }
+  .iqr .dot.ok { animation: okc .5s ease var(--d) both; }
+  .iqr .dot.ex { animation: exc .5s ease var(--d) both; }
+  @keyframes okc { to { fill: var(--on); } }
+  @keyframes exc { to { fill: var(--bad); } }
+  .iqr .box { fill: var(--onbg); stroke: var(--on); stroke-width: 2; }
+  .iqr .fence { stroke: var(--bad); stroke-width: 2; stroke-dasharray: 6 5; }
+  .iqr .q { stroke: var(--on); stroke-width: 2.5; }
+  .iqr .zone { fill: #fef6f6; }
+  .iqr g.in { animation: pop .5s ease var(--d, 0s) both; }
+
+  /* 이미지 픽셀 격자 */
+  .img2 { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
+  .px { display: grid; grid-template-columns: repeat(14, 22px); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .px i { width: 22px; height: 22px; display: grid; place-items: center; font: 8px ui-monospace, Menlo, Consolas, monospace; font-style: normal; }
+  .px.num i { animation: pop .3s ease var(--d) both; }
+  .stat { display: grid; gap: 10px; }
+  .stat > div { border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+  .stat > div.on { border-color: var(--on); background: var(--onbg); }
+  .stat .k { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .stat .v { font-size: 30px; font-weight: 800; color: var(--on); }
+  .stat p { margin: 2px 0 0; font-size: 14.5px; color: #374151; line-height: 1.55; word-break: keep-all; }
+  .src { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-top: 12px; }
+  .src .lb { font: 12.5px ui-monospace, Menlo, Consolas, monospace; color: var(--muted); padding: 8px 14px; background: #f9fafb; border-bottom: 1px solid var(--line); }
+  .src pre { margin: 0; padding: 10px 14px; overflow-x: auto; font: 14px/1.7 ui-monospace, Menlo, Consolas, monospace; }
+  .src .key { background: var(--onbg); box-shadow: inset 3px 0 0 var(--on); display: block; margin: 0 -14px; padding: 0 14px; }
+
+  /* 텍스트 → 단어 */
+  .words { border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .words .orig { font: 18px ui-monospace, Menlo, Consolas, monospace; text-align: center; margin-bottom: 18px; }
+  .words .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .words .chips span { position: relative; font: 16px ui-monospace, Menlo, Consolas, monospace; background: var(--onbg); color: var(--on); border: 1px solid var(--on); border-radius: 8px; padding: 8px 14px; }
+  .words .chips span::after { content: attr(data-n); position: absolute; top: -9px; right: -9px; width: 20px; height: 20px; border-radius: 50%; background: var(--on); color: #fff; font: 700 11px -apple-system, sans-serif; display: grid; place-items: center; }
+  .words .res { display: flex; justify-content: center; gap: 14px; margin-top: 18px; }
+  .words .res div { border: 1px solid var(--on); border-radius: 12px; padding: 10px 18px; text-align: center; background: var(--onbg); }
+  .words .res b { display: block; font-size: 26px; color: var(--on); }
+  .words .res small { font-size: 13px; color: var(--muted); }
+
+  /* 고객을 그룹 상자로 */
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .seg > div { border: 1px solid var(--line); border-radius: 14px; padding: 14px; min-height: 190px; }
+  .seg h5 { margin: 0 0 4px; font-size: 17px; }
+  .seg p { margin: 0 0 10px; font-size: 13.5px; color: var(--muted); line-height: 1.5; word-break: keep-all; }
+  .seg .ppl { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg .ppl i { font-style: normal; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: #f3f4f6; animation: drop .5s ease var(--d) both; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-30px) scale(.6); } to { opacity: 1; transform: none; } }
+  .seg .vip { border-color: var(--on); background: var(--onbg); } .seg .vip h5 { color: var(--on); } .seg .vip i { background: var(--on); color: #fff; }
+  .seg .loyal i { background: #93c5fd; }
+  .seg .new i { background: #fff; border: 2px solid var(--on); color: var(--on); }
+  .seg .risk { border-color: #f3a5a5; background: #fef6f6; } .seg .risk h5 { color: var(--bad); } .seg .risk i { background: #f3a5a5; color: #fff; }
+
+  /* 차트 6종 */
+  .charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .charts > div { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .charts svg { display: block; width: 100%; height: 70px; margin-bottom: 8px; }
+  .charts svg .f { fill: var(--on); } .charts svg .s { stroke: var(--on); fill: none; stroke-width: 2.5; } .charts svg .g { fill: #c3c8d0; } .charts svg .gs { stroke: #c3c8d0; stroke-width: 2; fill: none; }
+  .charts h5 { margin: 0; font-size: 16px; }
+  .charts p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: #374151; word-break: keep-all; }
+  .charts small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--on); font-weight: 600; }
+
+  nav { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); }
+  nav .bar2 { max-width: 920px; margin: 0 auto; padding: 14px 20px; display: flex; gap: 10px; align-items: center; }
+  nav button { font: inherit; font-size: 16px; padding: 10px 20px; border-radius: 8px; border: 1px solid #d0d4da; background: #fff; color: var(--ink); cursor: pointer; }
+  nav button.next { background: var(--on); color: #fff; border-color: var(--on); }
+  nav button:disabled { opacity: .4; cursor: default; }
+  nav .count { margin-left: auto; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 680px) {
+    h2 { font-size: 25px; }
+    .flow { flex-direction: column; } .flow b { transform: rotate(90deg); }
+    .cards.c2, .cards.c3, .charts { grid-template-columns: 1fr; }
+    .seg { grid-template-columns: 1fr 1fr; }
+    .rcpt, .img2 { grid-template-columns: 1fr; } .rcpt > b { transform: rotate(90deg); }
+    .bar { grid-template-columns: 100px 1fr 80px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="rail" id="rail"></div>
+  <div id="scene" class="scene"></div>
+</div>
+<nav id="nav"><div class="bar2">
+  <button id="prev">← 이전</button>
+  <button id="next" class="next">다음 →</button>
+  <span class="count" id="count"></span>
+</div></nav>
+
+<script>
+// ---------- 전체 흐름 ----------
+const PLAN = [
+  { part: "과제 이해", items: ["과제 한 줄 요약", "만들 결과물 3개", "데이터 = 영수증 묶음", "지켜야 할 규칙"] },
+  { part: "분석 흐름", items: ["이상한 줄 찾기", "빈칸 채우기", "이상치 (IQR)", "이미지 → 숫자", "텍스트 → 숫자", "RFM 계산", "고객 그룹 나누기", "차트 6종", "인사이트 쓰는 법"] },
+];
+
+// ---------- 장면 조각 ----------
+const D = (i, step = 0.4, start = 0.1) => ' style="--d:' + (start + i * step).toFixed(2) + 's"';
+const FLOW = (items) => '<div class="flow">' + items.map((t, i) => (i ? '<b class="in"' + D(i, .5, -.2) + ">→</b>" : "") +
+  '<span class="in' + (i === items.length - 1 ? " last" : "") + '"' + D(i, .5, 0) + ">" + t + "</span>").join("") + "</div>";
+
+// 주문 표: [영수증번호, 상품코드, 상품명, 수량, 가격, 고객번호, 표시]
+const ROWS = {
+  ok:   ["536365", "85123A", "WHITE HANGING HEART T-LIGHT HOLDER", "6", "2.55", "17850"],
+  can:  ["C536383", "35004C", "SET OF 3 COLOURED FLYING DUCKS", "-1", "4.65", "15311"],
+  noc:  ["536544", "21773", "DECORATIVE ROSE BATHROOM BOTTLE", "1", "2.51", ""],
+  zero: ["536414", "22139", "", "56", "0.00", ""],
+};
+function TBL(rows) { // rows: [키, 클래스, 이유, 강조할 칸 번호]
+  const head = "<tr><th>영수증</th><th>상품코드</th><th>상품명</th><th>수량</th><th>가격</th><th>고객번호</th><th></th></tr>";
+  return '<table class="tbl">' + head + rows.map(([k, cls, why, d]) => {
+    const r = ROWS[k];
+    return '<tr class="' + (cls || "") + '"' + (d ? ' style="--d:' + d + 's"' : "") + ">" + r.map((v, j) =>
+      '<td class="' + (j === 2 ? "" : "m") + (v === "" ? " empty" : "") + '">' + (v === "" ? "(빈칸)" : v) + "</td>").join("") +
+      '<td class="why">' + (why || "") + "</td></tr>";
+  }).join("") + "</table>";
+}
+
+// 실제 이미지: product_images.npz 의 첫 상품(10002), 28×28을 [::2, ::2]로 줄인 14×14
+const IMG = [[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,2,27,11,0,0,0,0],[0,0,0,0,0,0,0,0,129,147,157,135,168,0],[0,0,0,1,2,0,0,115,106,168,156,167,157,11],[0,0,0,2,1,0,98,110,110,135,149,167,158,119],[3,0,0,0,53,117,103,129,143,165,154,154,138,165],[0,94,111,111,115,135,143,127,154,148,162,144,153,196],[16,171,188,171,135,126,146,195,208,209,245,251,247,206],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0,0,0,0,0]];
+function PX(showNum) {
+  return '<div class="px' + (showNum ? " num" : "") + '">' + IMG.flat().map((v, i) => {
+    const g = v, fg = v > 120 ? "#1f2937" : "#9ca3af"; // 원본 그대로: 0 = 검정, 255 = 흰색
+    return '<i style="background:rgb(' + g + "," + g + "," + g + ");color:" + fg + (showNum ? ";--d:" + (Math.floor(i / 14) * 0.08).toFixed(2) + "s" : "") + '">' + (showNum ? v : "") + "</i>";
+  }).join("") + "</div>";
+}
+
+// IQR 그림: 예시 주문금액 12개를 수직선 위에 찍는다
+function IQR(k) {
+  const vals = [2, 4, 5, 6, 8, 10, 12, 14, 17, 20, 48, 95], X = (v) => 40 + v * 8;
+  const Q1 = 5.75, Q3 = 17.75, IQRv = Q3 - Q1, UP = Q3 + 1.5 * IQRv; // pandas quantile 기준 예시값
+  let s = '<svg class="iqr" viewBox="0 0 880 230" role="img" aria-label="IQR 그림">';
+  if (k >= 2) s += '<g class="in"><rect class="zone" x="' + X(UP) + '" y="40" width="' + (860 - X(UP)) + '" height="120"/></g>';
+  s += '<line class="axis" x1="30" y1="130" x2="860" y2="130"/>';
+  [0, 20, 40, 60, 80, 100].forEach((v) => { s += '<text x="' + X(v) + '" y="152">' + v + "</text>"; });
+  if (k >= 1) s += '<g class="in"><rect class="box" x="' + X(Q1) + '" y="85" width="' + (X(Q3) - X(Q1)) + '" height="30" rx="4"/>' +
+    '<line class="q" x1="' + X(Q1) + '" y1="75" x2="' + X(Q1) + '" y2="125"/><line class="q" x1="' + X(Q3) + '" y1="75" x2="' + X(Q3) + '" y2="125"/>' +
+    '<text class="lbl" x="' + X(Q1) + '" y="68">Q1 5.75</text><text class="lbl" x="' + X(Q3) + '" y="68">Q3 17.75</text>' +
+    '<text class="lbl" x="' + ((X(Q1) + X(Q3)) / 2) + '" y="185">IQR = 17.75 − 5.75 = 12</text></g>';
+  if (k >= 2) s += '<g class="in" style="--d:.3s"><line class="fence" x1="' + X(UP) + '" y1="40" x2="' + X(UP) + '" y2="160"/>' +
+    '<text class="lbl bad" x="' + X(UP) + '" y="34">상한 = Q3 + 1.5 × IQR = 35.75</text>' +
+    '<text class="lbl bad" x="' + ((X(UP) + 860) / 2) + '" y="210">이 구역에 있으면 이상치</text></g>';
+  vals.forEach((v, i) => {
+    const cls = k >= 2 ? (v > UP ? "dot ex" : "dot ok") : "dot";
+    s += '<circle class="' + cls + '" cx="' + X(v) + '" cy="130" r="8" style="--d:' + (k >= 2 ? .6 + i * .05 : 0) + 's"/>';
+  });
+  return s + "</svg>";
+}
+
+// 차트 미니 그림
+const MINI = {
+  hist: '<svg viewBox="0 0 120 70"><rect class="f" x="8" y="20" width="16" height="45"/><rect class="f" x="26" y="8" width="16" height="57"/><rect class="f" x="44" y="30" width="16" height="35"/><rect class="f" x="62" y="46" width="16" height="19"/><rect class="f" x="80" y="56" width="16" height="9"/><rect class="f" x="98" y="61" width="16" height="4"/></svg>',
+  box: '<svg viewBox="0 0 120 70"><g class="gs"><line x1="12" y1="20" x2="12" y2="50"/><line x1="12" y1="35" x2="22" y2="35"/><rect x="22" y="22" width="26" height="26"/><line x1="48" y1="35" x2="58" y2="35"/></g><circle class="g" cx="70" cy="35" r="3"/><circle class="g" cx="80" cy="35" r="3"/><circle class="g" cx="104" cy="35" r="3"/><text x="60" y="66" font-size="9" fill="#6b7280" text-anchor="middle">처리 전 → 후</text></svg>',
+  bar: '<svg viewBox="0 0 120 70"><rect class="f" x="10" y="38" width="20" height="27"/><rect class="f" x="36" y="14" width="20" height="51"/><rect class="f" x="62" y="28" width="20" height="37"/><rect class="f" x="88" y="44" width="20" height="21"/></svg>',
+  heat: '<svg viewBox="0 0 120 70">' + [[1, .2, .5], [.2, 1, .7], [.5, .7, 1]].map((r, i) => r.map((v, j) => '<rect x="' + (30 + j * 21) + '" y="' + (4 + i * 21) + '" width="20" height="20" fill="rgba(37,99,235,' + v + ')"/>').join("")).join("") + "</svg>",
+  scat: '<svg viewBox="0 0 120 70">' + [[12, 58], [22, 52], [30, 50], [38, 40], [48, 42], [58, 33], [66, 28], [78, 24], [88, 16], [100, 12], [44, 56], [92, 34]].map(([x, y]) => '<circle class="f" cx="' + x + '" cy="' + y + '" r="3.5"/>').join("") + "</svg>",
+  line: '<svg viewBox="0 0 120 70"><polyline class="s" points="6,50 18,46 30,52 42,44 54,42 66,38 78,40 90,30 102,18 114,26"/></svg>',
+};
+
+// ---------- 장면 ----------
+const SCENES = [
+  { t: "과제 한 줄 요약",
+    pages: [
+      { t: "무엇을 하는 과제인가", say: "쇼핑몰 사장님이 <b>“우리 손님 중 누가 VIP고, 누가 떠나려 하고, 누가 새로 왔어?”</b>라고 묻는다고 생각하면 됩니다. 이 질문에 <b>데이터로 답하는 것</b>이 과제입니다.",
+        html: FLOW(["주문 기록 받기", "이상한 줄 정리", "고객별로 모아 점수 매기기", "VIP · 단골 · 신규 · 이탈", "그룹별 전략 제안"]) +
+          '<div class="cards c3">' +
+          '<div class="in"' + D(0, .3, 1.2) + '><span class="k">받은 데이터</span><span class="big">541,910줄</span><p>영국 온라인 쇼핑몰의 1년치 주문 기록</p></div>' +
+          '<div class="in"' + D(1, .3, 1.2) + '><span class="k">분석 대상 고객</span><span class="big">4,338명</span><p>정리 후 고객번호가 있는 손님</p></div>' +
+          '<div class="in on"' + D(2, .3, 1.2) + '><span class="k">최종 목표</span><span class="big">4개 이상 그룹</span><p>그룹마다 어떤 전략을 쓸지 제안</p></div></div>' },
+      { t: "왜 이런 과제를 하나", say: "AI 모델도 결국 <b>잘 정리된 숫자</b>를 먹고 자랍니다. 이 과제는 지저분한 실제 데이터를 <b>분석할 수 있는 상태로 다듬는 기초 체력</b>을 기르는 연습입니다.",
+        html: '<div class="cards c2">' +
+          '<div class="in"' + D(0) + '><h5>숫자 · 글자 · 날짜 · 이미지가 섞여 있다</h5><p>실제 현업 데이터는 한 가지 형태로만 오지 않습니다. 모두 <b>숫자로 바꿔</b> 한 표에 모으는 법을 익힙니다.</p></div>' +
+          '<div class="in"' + D(1) + '><h5>빈칸과 이상한 값이 있다</h5><p>취소 주문, 빈칸, 너무 큰 값을 찾아 <b>정리하는 법</b>을 익힙니다.</p></div>' +
+          '<div class="in"' + D(2) + '><h5>코드를 다시 쓸 수 있어야 한다</h5><p>분석 과정을 <b>클래스 하나</b>로 묶어, 다른 데이터에도 그대로 쓰게 만듭니다.</p></div>' +
+          '<div class="in on"' + D(3) + '><h5>숫자에서 결론을 끌어낸다</h5><p>“그래서 사장님은 무엇을 하면 되나?”까지 <b>근거와 함께</b> 제안합니다.</p></div></div>' },
+    ],
+    tell: "주문 기록을 정리하고, 고객별 점수로 단골을 찾고, 그룹별 전략을 제안하는 과제입니다." },
+
+  { t: "만들 결과물 3개",
+    pages: [
+      { t: "제출할 것", say: "GitHub 레포에 <b>세 파일</b>이 있어야 합니다. 비유하면 <b>분석 기계</b>, 기계를 돌린 <b>과정 기록</b>, 사장님께 드리는 <b>보고서</b>입니다.",
+        html: '<div class="cards c3">' +
+          '<div class="in"' + D(0) + '><span class="k">분석 기계</span><h5><code>src/pipeline.py</code><span class="badge todo">구현 예정</span></h5><p><code>DataAnalyzer</code> 클래스 하나. 데이터를 넣으면 정리하고, 숫자를 만들고, RFM 점수까지 계산합니다.</p></div>' +
+          '<div class="in"' + D(1) + '><span class="k">과정 기록</span><h5><code>notebooks/analysis_report.ipynb</code><span class="badge todo">구현 예정</span></h5><p>기계를 실제로 돌리고, 차트 6종과 “이 숫자는 이런 뜻” 해석을 적습니다.</p></div>' +
+          '<div class="in on"' + D(2) + '><span class="k">보고서</span><h5><code>README.md</code><span class="badge done">작성됨</span></h5><p>프로젝트 소개, 데이터 설명, 실행 방법, 그리고 <b>비즈니스 인사이트 3개 이상</b>.</p></div></div>' },
+      { t: "DataAnalyzer 클래스의 메서드", say: "과제가 꼭 있어야 한다고 정한 메서드는 <b>네 개</b>입니다. 이상치 기준(1.5배)이나 빈칸 채우는 방법처럼 <b>바꿀 수 있는 값은 인자</b>로 받게 만듭니다.",
+        html: FLOW(["<code>load_data()</code><br>불러오기", "<code>handle_missing_values()</code><br>빈칸 처리", "<code>detect_outliers()</code><br>이상치 찾기", "<code>calculate_rfm()</code><br>RFM 점수"]) +
+          '<div class="src in"' + D(0, 0, 2) + '><div class="lb">예시 · 과제 문서의 구조 (구현 예정)</div><pre>class DataAnalyzer:\n    def load_data(self): ...\n    def handle_missing_values(self, strategy="median", group_col=None): ...\n<span class="key">    def detect_outliers(self, column, threshold=1.5): ...</span>    def calculate_rfm(self, customer_col, date_col, amount_col): ...</pre></div>' },
+    ],
+    tell: "pipeline.py는 계산을, 노트북은 과정과 차트를, README는 결론을 담당합니다." },
+
+  { t: "데이터 = 영수증 묶음",
+    pages: [
+      { t: "영수증 한 장이 표 한 줄", say: "주문 데이터는 <b>영수증 54만 줄</b>입니다. 한 줄에 <b>누가 · 언제 · 무엇을 · 몇 개 · 얼마에</b> 샀는지가 8칸으로 나뉘어 있습니다.",
+        html: '<div class="rcpt"><div class="paper in"><div class="hd">RECEIPT #536365</div>' +
+          '<div class="row"><span>2010-12-01 08:26</span></div><div class="row"><span>Customer</span><span>17850</span></div>' +
+          '<div class="row"><span>85123A HEART HOLDER</span></div><div class="row"><span>6 × 2.55</span><span>15.30</span></div>' +
+          '<div class="row"><span>United Kingdom</span></div></div><b class="in"' + D(0, 0, .5) + '>→</b><div class="cols">' +
+          [["Invoice", "536365", "영수증 번호"], ["StockCode", "85123A", "상품 코드"], ["Description", "WHITE HANGING HEART…", "상품명 · 글자"], ["Quantity", "6", "수량 · 숫자"],
+           ["InvoiceDate", "2010-12-01 08:26", "날짜"], ["Price", "2.55", "가격 · 숫자"], ["Customer ID", "17850", "고객 번호"], ["Country", "United Kingdom", "나라 · 범주"]]
+            .map(([c, v, m], i) => '<div class="in' + ([3, 4, 5, 6].includes(i) ? " key" : "") + '"' + D(i, .15, .8) + '><i>' + c + '</i><span>' + v + "<br><small style=\"color:var(--muted)\">" + m + "</small></span></div>").join("") +
+          "</div></div>" },
+      { t: "RFM에 꼭 필요한 세 칸", say: "단골을 찾으려면 <b>고객번호 · 주문날짜 · 금액</b> 세 가지가 꼭 있어야 합니다. 금액 칸은 따로 없어서 <b>수량 × 가격</b>으로 만듭니다.",
+        html: '<div class="cards c3">' +
+          '<div class="in on"' + D(0) + '><span class="k">누가</span><h5>Customer ID</h5><p>같은 손님의 영수증을 모으는 열쇠</p></div>' +
+          '<div class="in on"' + D(1) + '><span class="k">언제</span><h5>InvoiceDate</h5><p>마지막 구매가 얼마나 최근인지 계산</p></div>' +
+          '<div class="in on"' + D(2) + '><span class="k">얼마</span><h5>Quantity × Price</h5><p>예: 6 × 2.55 = <b>15.30</b></p></div></div>' },
+      { t: "데이터는 어디서 왔나", say: "과제는 데이터를 주지 않고 <b>직접 구하라</b>고 합니다. 공개 데이터 두 개를 받아 <code>data/prepare_data.py</code>로 합쳤습니다.",
+        html: '<div class="cards c2">' +
+          '<div class="in"' + D(0) + '><span class="k">주문 기록 · CC BY 4.0</span><h5>UCI Online Retail II</h5><p>영국 온라인 선물가게의 실제 주문. 2010-12-01 ~ 2011-12-09, 38개국, 541,910줄.</p></div>' +
+          '<div class="in"' + D(1) + '><span class="k">상품 이미지 · MIT</span><h5>Fashion-MNIST</h5><p>28×28 흑백 옷 사진. 상품코드 4,070개에 순서대로 한 장씩 붙였습니다. <b>실제 상품 사진은 아니라서</b> 단골 분석에는 쓰지 않고, 이미지를 숫자로 바꾸는 연습에만 씁니다.</p></div></div>' },
+    ],
+    tell: "주문 한 줄 = 영수증 한 장입니다. 고객번호 · 날짜 · 수량 × 가격이 RFM의 재료입니다." },
+
+  { t: "지켜야 할 규칙",
+    pages: [
+      { t: "쓸 수 있는 도구", say: "도구는 <b>NumPy · Pandas · Matplotlib · Seaborn</b> 네 개만 씁니다. 다 만들어진 기능을 가져다 쓰지 말고, 원리를 <b>직접 구현</b>하라는 뜻입니다.",
+        html: '<div class="cards c2">' +
+          '<div class="in on"' + D(0) + '><h5>허용</h5><p><code>numpy</code> 배열 계산 · <code>pandas</code> 표 다루기 · <code>matplotlib</code> · <code>seaborn</code> 차트</p></div>' +
+          '<div class="in no"' + D(1) + '><h5>금지</h5><p>이미지 도구(<code>OpenCV</code>, <code>Pillow</code>) · 머신러닝/자연어 도구(<code>scikit-learn</code>, <code>NLTK</code>) · 자동 분석 도구(<code>pandas-profiling</code>, <code>sweetviz</code>)</p></div>' +
+          '<div class="in"' + D(2) + '><h5>이미지는 반복문 없이</h5><p>사진을 한 장씩 <code>for</code>로 돌지 말고, 배열 전체를 <b>한 번에</b> 계산합니다(벡터 연산).</p></div>' +
+          '<div class="in"' + D(3) + '><h5>해석에는 숫자 근거</h5><p>모든 해석에 <b>숫자 1개 이상 + 시사점 1문장 이상</b>을 적습니다.</p></div></div>' },
+    ],
+    tell: "허용 도구 4개만 쓰고, IQR · 이미지 통계 · RFM은 직접 구현합니다." },
+
+  { t: "이상한 줄 찾기",
+    pages: [
+      { t: "정상 주문", say: "평범한 주문입니다. 수량과 가격이 양수이고, 누가 샀는지(고객번호)도 있습니다.",
+        html: TBL([["ok", "hl", ""]]) },
+      { t: "① 취소 주문 · 수량이 음수", say: "영수증 번호 앞에 <b>C(Cancel)</b>가 붙고 수량이 <b>-1</b>입니다. “1개 샀다”가 아니라 <b>“1개 돌려받았다”</b>는 기록입니다. 가게 장부에서 환불을 마이너스로 적는 것과 같습니다. 이런 줄이 <b>9,288줄</b> 있습니다.",
+        html: TBL([["ok", "", ""], ["can", "flag", "취소 · 음수"]]) },
+      { t: "② 고객번호가 빈칸", say: "비회원 구매처럼 <b>누가 샀는지 모르는</b> 주문입니다. 누구인지 모르니 단골인지 따질 수 없어서 <b>RFM에서는 뺍니다</b>. 전체의 <b>24.9%(135,080줄)</b>나 됩니다.",
+        html: TBL([["ok", "", ""], ["can", "flag", "취소 · 음수", ".1"], ["noc", "flag", "고객 모름"]]) },
+      { t: "③ 가격 0 · 상품명 빈칸", say: "재고 정정이나 무료 증정 같은 <b>장부 정리용 기록</b>입니다. 매출이 아니므로 뺍니다. 가격이 0 이하인 줄은 <b>2,517줄</b>입니다.",
+        html: TBL([["ok", "", ""], ["can", "flag", "취소 · 음수", ".1"], ["noc", "flag", "고객 모름", ".1"], ["zero", "flag", "가격 0"]]) },
+      { t: "정리하면 이만큼 남는다", say: "세 종류를 걸러 내면 <b>541,910줄 → 397,885줄</b>이 남습니다. 이 깨끗한 영수증으로 고객 <b>4,338명</b>의 점수를 계산합니다.",
+        html: '<div class="bars">' +
+          '<div class="bar in"' + D(0) + '><span>받은 그대로</span><div class="tr"><i style="--w:100%"></i></div><b>541,910</b></div>' +
+          '<div class="bar cut in"' + D(1, .5) + '><span>고객번호 빈칸</span><div class="tr"><i style="--w:24.9%;--d:.6s"></i></div><b>−135,080</b></div>' +
+          '<div class="bar cut in"' + D(2, .5) + '><span>취소 · 음수 · 가격 0</span><div class="tr"><i style="--w:1.7%;--d:1.1s"></i></div><b>−8,945</b></div>' +
+          '<div class="bar in"' + D(3, .5) + '><span><b style="color:var(--on)">분석에 쓰는 줄</b></span><div class="tr"><i style="--w:73.4%;--d:1.6s"></i></div><b>397,885</b></div></div>' },
+    ],
+    tell: "취소(C · 음수), 고객번호 빈칸, 가격 0인 줄은 단골 계산에서 뺍니다." },
+
+  { t: "빈칸 채우기",
+    pages: [
+      { t: "빈칸은 두 종류", say: "빈칸이라고 다 똑같이 처리하지 않습니다. <b>채울 근거가 있으면 채우고</b>, 없으면 뺍니다.",
+        html: '<div class="cards c2">' +
+          '<div class="in on"' + D(0) + '><span class="k">채울 수 있음</span><h5>상품명 빈칸 · 1,454줄</h5><p>같은 상품코드의 다른 줄에 이름이 있습니다. 그중 <b>1,342줄</b>은 채울 수 있습니다.</p></div>' +
+          '<div class="in no"' + D(1) + '><span class="k">채울 수 없음</span><h5>고객번호 빈칸 · 135,080줄</h5><p>누가 샀는지 추측할 근거가 없습니다. 지어내면 분석이 틀어지므로 <b>뺍니다</b>.</p></div></div>' },
+      { t: "같은 그룹에서 가져오기", say: "상품코드 <b>22139</b>는 다른 988줄에서 이름이 <b>RETROSPOT TEA SET CERAMIC 11 PC</b>입니다. 같은 코드끼리 묶어(<code>groupby</code>) 가장 많이 쓰인 이름을 빈칸에 넣습니다. 과제의 <b>“그룹별 결측치 대치”</b>가 바로 이것입니다.",
+        html: FLOW(["상품코드로 묶기", "그 묶음에서 가장 흔한 이름", "빈칸에 넣기"]) +
+          '<table class="tbl in"' + D(0, 0, 1) + '><tr><th>영수증</th><th>상품코드</th><th>상품명</th></tr>' +
+          '<tr><td class="m">536381</td><td class="m">22139</td><td>RETROSPOT TEA SET CERAMIC 11 PC</td></tr>' +
+          '<tr class="hl"><td class="m">536414</td><td class="m">22139</td><td class="fill" style="--d:1.8s">RETROSPOT TEA SET CERAMIC 11 PC</td></tr></table>' },
+      { t: "전체 평균보다 그룹 값이 정확한 이유", say: "가격 빈칸을 <b>전체 상품 평균</b>으로 채우면 찻잔 세트와 배송비가 섞인 엉뚱한 값이 들어갑니다. <b>같은 상품끼리의 값</b>을 쓰면 실제에 훨씬 가깝습니다. 이상치에 덜 흔들리도록 평균 대신 <b>중앙값</b>을 쓰기도 합니다.",
+        html: '<div class="cards c2">' +
+          '<div class="in no"' + D(0) + '><h5>전체로 채우기</h5><p>모든 상품을 섞은 평균 → 비싼 상품과 싼 상품이 뒤섞임</p></div>' +
+          '<div class="in on"' + D(1) + '><h5>그룹으로 채우기</h5><p>같은 상품코드끼리의 값 → 그 상품에 맞는 값</p></div></div>' },
+    ],
+    tell: "근거가 있는 빈칸(상품명)은 같은 상품코드 그룹에서 채우고, 근거가 없는 빈칸(고객번호)은 뺍니다." },
+
+  { t: "이상치 (IQR)",
+    pages: [
+      { t: "값을 크기순으로 줄 세우기", say: "예시로 주문금액 12개를 수직선에 찍었습니다. 대부분 20 이하인데 <b>48, 95</b>가 멀리 떨어져 있습니다. 어디부터 “너무 크다”고 할지 <b>기준</b>이 필요합니다.",
+        html: IQR(0) },
+      { t: "Q1 · Q3 · IQR", say: "줄 세운 값의 <b>25% 지점이 Q1</b>, <b>75% 지점이 Q3</b>입니다. 그 사이 거리가 <b>IQR</b>이고, 가운데 절반의 값이 이 상자 안에 들어 있습니다.",
+        html: IQR(1) },
+      { t: "1.5배 넘으면 이상치", say: "<b>Q3 + 1.5 × IQR</b>보다 크거나 <b>Q1 − 1.5 × IQR</b>보다 작으면 이상치로 봅니다. 1.5는 관례적인 값이라 <code>threshold</code> 인자로 바꿀 수 있게 만듭니다.",
+        html: IQR(2) },
+      { t: "실제 데이터에 적용하면", say: "정리한 주문 397,885줄의 금액에 적용하면 상한이 <b>42.48</b>이고, 이를 넘는 줄이 <b>31,241줄(7.9%)</b>입니다. 평균은 <b>22.4</b>, 중앙값은 <b>11.8</b>로 평균이 두 배 가까이 큽니다. 소수의 큰 주문이 평균을 끌어올린다는 뜻입니다.",
+        html: '<div class="cards c3">' +
+          '<div class="in"' + D(0) + '><span class="k">Q1</span><span class="big">4.68</span></div>' +
+          '<div class="in"' + D(1) + '><span class="k">Q3</span><span class="big">19.80</span></div>' +
+          '<div class="in no"' + D(2) + '><span class="k">상한 (Q3 + 1.5 × 15.12)</span><span class="big" style="color:var(--bad)">42.48</span></div></div>' +
+          '<div class="cards in" style="margin-top:12px;--d:1.4s"><div><h5>이상치 = 오류는 아니다</h5><p>42.48을 넘는 주문에는 <b>대량 구매 도매 손님</b>도 있습니다. 무조건 지우지 말고, 처리 전후 분포를 <b>박스플롯</b>으로 비교한 뒤 이유와 함께 결정합니다.</p></div></div>' },
+    ],
+    tell: "IQR = Q3 − Q1. 정상 범위는 Q1 − 1.5×IQR ~ Q3 + 1.5×IQR이고, 가운데 절반만 보므로 극단값에 잘 흔들리지 않습니다." },
+
+  { t: "이미지 → 숫자",
+    pages: [
+      { t: "이미지는 숫자 표다", say: "상품 10002번에 붙은 실제 이미지(운동화)입니다. 컴퓨터에게 흑백 이미지는 <b>0(검정) ~ 255(흰색) 숫자가 적힌 표</b>입니다. 여기서는 28×28을 <code>[::2, ::2]</code>로 한 칸씩 건너뛰어 14×14로 줄여 보여 줍니다.",
+        html: '<div class="img2">' + PX(false) + '<div class="stat"><div class="in"' + D(0, 0, .3) + '><span class="k">크기</span><div class="v">28 × 28</div><p>숫자 784개가 사진 한 장</p></div><div class="in"' + D(1, .4, .3) + '><span class="k">상품 전체</span><div class="v">4,070장</div><p>배열 모양 <code>(4070, 28, 28)</code></p></div></div></div>' },
+      { t: "격자 속 숫자", say: "같은 그림에 숫자를 적었습니다. <b>밝은 물체가 있는 곳은 숫자가 크고</b>, 검은 바탕은 0입니다.",
+        html: '<div class="img2">' + PX(true) + '<div class="stat"><div class="in"' + D(0, 0, 1.2) + '><span class="k">읽는 법</span><p>위쪽 4줄은 모두 0 → 검은 바탕<br>가운데 아래쪽 245, 251 → 가장 밝은 밑창</p></div></div></div>' },
+      { t: "784개를 숫자 2개로 요약", say: "숫자 784개를 그대로 쓰기는 어렵습니다. 그래서 <b>평균(밝기)</b>과 <b>표준편차(대비)</b> 두 숫자로 줄여 표의 새 칸으로 붙입니다.",
+        html: '<div class="img2">' + PX(false) + '<div class="stat">' +
+          '<div class="in on"' + D(0) + '><span class="k">평균 · mean</span><div class="v">42.7</div><p>전체가 얼마나 밝은가. 검은 바탕이 많아 낮게 나왔습니다.</p></div>' +
+          '<div class="in on"' + D(1, .6) + '><span class="k">표준편차 · std</span><div class="v">68.7</div><p>밝은 곳과 어두운 곳의 차이. 물체와 바탕이 뚜렷하면 커집니다.</p></div></div></div>' },
+      { t: "반복문 없이 한 번에", say: "4,070장을 <code>for</code>로 한 장씩 돌지 않고, <b>배열 전체에 한 줄</b>로 계산합니다. <code>axis=(1, 2)</code>는 “가로·세로 픽셀을 합쳐서, 상품마다 하나씩”이라는 뜻입니다. 이것이 <b>벡터 연산</b>입니다.",
+        html: FLOW(["(4070, 28, 28) 배열", "<code>axis=(1, 2)</code>로 픽셀 축을 접기", "(4070,) 상품별 숫자"]) +
+          '<div class="src in"' + D(0, 0, 1.5) + '><div class="lb">예시 코드 (구현 예정)</div><pre>images = data["images"].astype(float)   # uint8 그대로 계산하면 255를 넘을 때 넘침\n<span class="key">img_mean = images.mean(axis=(1, 2))      # 상품마다 밝기 1개</span><span class="key">img_std  = images.std(axis=(1, 2))       # 상품마다 대비 1개</span></pre></div>' },
+    ],
+    tell: "이미지 = 숫자 표. 평균은 밝기, 표준편차는 대비이고, axis=(1, 2)로 4,070장을 반복문 없이 한 번에 계산합니다." },
+
+  { t: "텍스트 → 숫자",
+    pages: [
+      { t: "상품명을 쪼개서 세기", say: "글자도 숫자로 바꿀 수 있습니다. 상품명을 <b>띄어쓰기로 쪼개 단어 수</b>를 세고, <b>글자 수</b>도 셉니다. 두 숫자가 표의 새 칸이 됩니다.",
+        html: '<div class="words"><div class="orig in">WHITE HANGING HEART T-LIGHT HOLDER</div><div class="chips">' +
+          ["WHITE", "HANGING", "HEART", "T-LIGHT", "HOLDER"].map((w, i) => '<span class="in" data-n="' + (i + 1) + '"' + D(i, .35, .6) + ">" + w + "</span>").join("") +
+          '</div><div class="res"><div class="in"' + D(0, 0, 2.6) + '><b>5</b><small>단어 수 · <code>.str.split().str.len()</code></small></div><div class="in"' + D(0, 0, 2.9) + '><b>34</b><small>글자 수 · <code>.str.len()</code></small></div></div></div>' },
+    ],
+    tell: "상품명 → 단어 수와 글자 수. 빈칸이 남아 있으면 결과도 빈칸이 되므로, 빈칸을 먼저 채웁니다." },
+
+  { t: "RFM 계산",
+    pages: [
+      { t: "세 가지 질문", say: "손님마다 세 가지를 묻습니다. <b>최근에 왔나(R)</b>, <b>자주 오나(F)</b>, <b>많이 쓰나(M)</b>. 아래는 계산을 보여 주는 <b>예시</b>이고, 기준일은 12월 10일입니다.",
+        html: '<div class="cards c3">' +
+          '<div class="in"' + D(0) + '><span class="k">R · Recency</span><h5>마지막 구매 후 며칠?</h5><p>기준일 − 마지막 구매일. <b>작을수록 좋음</b></p></div>' +
+          '<div class="in"' + D(1) + '><span class="k">F · Frequency</span><h5>몇 번 샀나?</h5><p>서로 다른 영수증 수. 클수록 좋음</p></div>' +
+          '<div class="in"' + D(2) + '><span class="k">M · Monetary</span><h5>모두 얼마 썼나?</h5><p>수량 × 가격의 합계. 클수록 좋음</p></div></div>' },
+      { t: "영수증을 손님별로 모은다", say: "같은 고객번호의 영수증을 한데 모으면(<code>groupby</code>) 손님 한 명당 <b>한 줄</b>이 됩니다.",
+        html: '<div class="cards c2"><div class="in"' + D(0) + '><span class="k">예시 · 영수증</span><table class="tbl">' +
+          '<tr><th>고객</th><th>날짜</th><th>금액</th></tr><tr><td>A</td><td>11월 1일</td><td>30</td></tr><tr><td>A</td><td>12월 5일</td><td>50</td></tr><tr><td>B</td><td>3월 10일</td><td>20</td></tr><tr><td>C</td><td>12월 8일</td><td>15</td></tr></table></div>' +
+          '<div class="in on"' + D(1, 0, 1) + '><span class="k">고객별 RFM</span><table class="tbl">' +
+          '<tr><th>고객</th><th>R</th><th>F</th><th>M</th></tr><tr class="hl"><td>A</td><td>5일</td><td>2번</td><td>80</td></tr><tr><td>B</td><td>275일</td><td>1번</td><td>20</td></tr><tr><td>C</td><td>2일</td><td>1번</td><td>15</td></tr></table></div></div>' },
+      { t: "점수로 바꾸기", say: "실제 고객은 4,338명이라 값을 그대로 비교하기 어렵습니다. 그래서 고객을 줄 세워 <b>1~5점</b>으로 나눕니다(<code>pd.qcut</code>). R은 <b>작을수록 좋으므로 점수를 거꾸로</b> 줍니다.",
+        html: FLOW(["R: 며칠 지났나", "작을수록 5점 (거꾸로)", "R 점수"]) + FLOW(["F · M: 횟수 · 금액", "클수록 5점", "F · M 점수"]) +
+          '<div class="cards in"' + D(0, 0, 2) + '><div><h5>기준일은 언제로?</h5><p>데이터의 마지막 거래일 <b>2011-12-09</b>의 다음 날인 <b>2011-12-10</b>을 “오늘”로 정하고 Recency를 계산합니다.</p></div></div>' },
+    ],
+    tell: "R = 기준일 − 마지막 구매일(작을수록 좋음), F = 영수증 수, M = 금액 합계. 줄 세워 1~5점으로 바꿉니다." },
+
+  { t: "고객 그룹 나누기",
+    pages: [
+      { t: "점수 조합으로 상자에 넣기", say: "R · F · M 점수 조합에 따라 손님을 <b>4개 이상</b>의 그룹에 넣습니다. 그룹 이름과 기준은 직접 정하고, 이유를 설명할 수 있어야 합니다. (아래 동그라미는 <b>예시</b>입니다.)",
+        html: '<div class="seg">' +
+          [["vip", "VIP", "R · F · M 모두 높음<br>최근에 자주, 많이 산다", 3], ["loyal", "단골 (Loyal)", "F가 높음<br>꾸준히 온다", 5], ["new", "신규 (New)", "R 높음 · F 낮음<br>최근에 처음 샀다", 4], ["risk", "이탈 위험", "R 낮음<br>오래 안 왔다", 6]]
+            .map(([c, h, p, n], g) => '<div class="' + c + '"><h5>' + h + "</h5><p>" + p + '</p><div class="ppl">' +
+              Array.from({ length: n }, (_, i) => '<i style="--d:' + (0.4 + (g * 6 + i) * 0.09).toFixed(2) + 's">' + "ABCDEFGHJKLMNPQRSTUVWXYZ"[g * 6 + i] + "</i>").join("") + "</div></div>").join("") + "</div>" },
+      { t: "그룹마다 특징 보기", say: "그룹을 나눈 뒤에는 <b>그룹별 고객 수, 평균 금액, 매출 비중</b>을 계산해 특징을 봅니다. 실제 숫자는 노트북에서 계산해 README에 넣습니다.",
+        html: '<table class="tbl in"><tr><th>그룹</th><th>고객 수</th><th>평균 구매금액</th><th>매출 비중</th><th>특징</th></tr>' +
+          '<tr class="hl"><td>VIP</td><td>분석 후</td><td>분석 후</td><td>분석 후</td><td>최근 · 자주 · 많이</td></tr><tr><td>단골</td><td>분석 후</td><td>분석 후</td><td>분석 후</td><td>꾸준히, 중간 금액</td></tr>' +
+          '<tr><td>신규</td><td>분석 후</td><td>분석 후</td><td>분석 후</td><td>최근 첫 구매</td></tr><tr><td>이탈 위험</td><td>분석 후</td><td>분석 후</td><td>분석 후</td><td>오래전 마지막 구매</td></tr></table>' },
+    ],
+    tell: "점수 조합으로 VIP · 단골 · 신규 · 이탈 위험처럼 4개 이상 그룹을 만들고, 그룹별 숫자로 특징을 설명합니다." },
+
+  { t: "차트 6종",
+    pages: [
+      { t: "차트마다 답하는 질문이 다르다", say: "여섯 종류를 <b>각각 1개 이상</b> 그립니다. 모든 차트에 <b>제목과 축 이름</b>이 있어야 합니다.",
+        html: '<div class="charts">' +
+          [["hist", "히스토그램", "값이 어디에 몰려 있나?", "주문금액 분포"], ["box", "박스플롯", "이상치가 얼마나 있나?", "이상치 처리 전후 비교"], ["bar", "막대그래프", "그룹마다 몇 명인가?", "그룹별 고객 수"],
+           ["heat", "히트맵", "어떤 값끼리 같이 움직이나?", "상관행렬"], ["scat", "산점도", "두 값은 어떤 관계인가?", "구매 횟수 vs 금액"], ["line", "라인차트", "시간에 따라 어떻게 변하나?", "월별 매출 추이"]]
+            .map(([k, h, q, u], i) => '<div class="in"' + D(i, .2) + ">" + MINI[k] + "<h5>" + h + "</h5><p>" + q + "</p><small>" + u + "</small></div>").join("") + "</div>" },
+    ],
+    tell: "히스토그램(분포) · 박스플롯(이상치) · 막대(개수) · 히트맵(상관) · 산점도(관계) · 라인(시간 추세)." },
+
+  { t: "인사이트 쓰는 법",
+    pages: [
+      { t: "근거 → 실행 → 검증", say: "README의 인사이트는 <b>세 칸</b>이 모두 있어야 합니다. 숫자로 시작해서, 누구에게 무엇을 할지 정하고, 그 결론이 <b>틀릴 수도 있는 지점</b>까지 적습니다. (아래는 과제 문서의 예시입니다.)",
+        html: FLOW(["근거<br><small>숫자 · 그래프 1개 이상</small>", "실행<br><small>대상 그룹 + 방법 + 기대 효과</small>", "검증<br><small>더 필요한 데이터 · 반증 가능성</small>"]) +
+          '<div class="cards">' +
+          '<div class="in"' + D(0, 0, 1.4) + '><span class="k">근거</span><p>이탈 위험 그룹이 전체 고객의 30%이고, 마지막 구매 후 평균 90일이 지났다.</p></div>' +
+          '<div class="in on"' + D(0, 0, 1.8) + '><span class="k">실행</span><p>이탈 위험 그룹 → 할인 쿠폰 발송 → 재구매율 10% 향상 기대</p></div>' +
+          '<div class="in"' + D(0, 0, 2.2) + '><span class="k">검증</span><p>이탈 이유(가격 · 품질 · 경쟁사)를 알려면 설문 데이터가 더 필요하다.</p></div></div>' },
+    ],
+    tell: "인사이트 3개 이상, 각각 근거(숫자) · 실행(대상 + 방법 + 효과) · 검증(더 필요한 데이터) 세 칸을 채웁니다." },
+];
+
+// ---------- 화면 ----------
+const $ = (id) => document.getElementById(id);
+const FLAT = PLAN.flatMap((g) => g.items.map((t) => ({ part: g.part, t })));
+let idx = 0, sub = 0;
+
+function cap(label, n, k, t, say) {
+  const dots = Array.from({ length: n }, (_, i) => '<i class="' + (i === k ? "cur" : i < k ? "past" : "") + '"></i>').join("");
+  return '<div class="cap"><div class="ph"><span>' + label + '</span><span class="dots">' + dots + "</span></div><h3>" + t + "</h3><p>" + say + "</p></div>";
+}
+function drawRail() {
+  let n = 0;
+  $("rail").innerHTML = PLAN.map((g) => '<div class="grp"><h3>' + g.part + "</h3><ol>" +
+    g.items.map((t) => { const i = n++; return '<li data-i="' + i + '"' + (i === idx ? ' class="cur"' : "") + ">" + (i + 1) + ". " + t + "</li>"; }).join("") + "</ol></div>").join("");
+  $("rail").querySelectorAll("li").forEach((li) => { li.onclick = () => render(+li.dataset.i); });
+}
+function body(i, k) {
+  const sc = SCENES[i], pg = sc.pages[k];
+  return '<div class="part">' + FLAT[i].part + "</div><h2>" + sc.t + "</h2>" + pg.html +
+    cap((k + 1) + " / " + sc.pages.length, sc.pages.length, k, pg.t, pg.say) +
+    (sc.tell ? '<div class="tell"><i>한 줄 정리</i>' + sc.tell + "</div>" : "");
+}
+function render(i, k = 0) {
+  idx = Math.max(0, Math.min(SCENES.length - 1, i));
+  const n = SCENES[idx].pages.length;
+  sub = Math.max(0, Math.min(n - 1, k < 0 ? n - 1 : k));
+  const el = $("scene");
+  el.classList.remove("scene"); void el.offsetWidth; el.classList.add("scene");
+  el.innerHTML = body(idx, sub);
+  drawRail();
+  fit();
+  $("count").textContent = (idx + 1) + " / " + SCENES.length;
+  $("prev").disabled = idx === 0 && sub === 0;
+  $("next").disabled = idx === SCENES.length - 1 && sub === n - 1;
+  try { history.replaceState(null, "", "#step-" + (idx + 1)); } catch (e) { /* 미리보기 등에서는 무시 */ }
+}
+// 다음: 장면 안 쪽이 남았으면 다음 쪽, 아니면 다음 장면. 이전은 반대.
+function next() { if (sub < SCENES[idx].pages.length - 1) render(idx, sub + 1); else if (idx < SCENES.length - 1) render(idx + 1); }
+function prev() { if (sub > 0) render(idx, sub - 1); else if (idx > 0) render(idx - 1, -1); }
+// 화면 맞춤: 장면이 화면보다 길면 한 화면에 들어오도록 줄인다. 쪽마다 크기가 달라 흔들리지 않게 가장 긴 쪽 기준. (좁은 화면은 스크롤)
+function fit() {
+  const el = $("scene");
+  el.style.zoom = el.style.width = el.style.margin = "";
+  if (innerWidth <= 680) return;
+  const avail = innerHeight - $("nav").offsetHeight - el.offsetTop - 20;
+  const cur = el.innerHTML, n = SCENES[idx].pages.length, w = el.clientWidth;
+  let h = el.scrollHeight;
+  for (let k = 0; k < n; k++) if (k !== sub) { el.innerHTML = body(idx, k); h = Math.max(h, el.scrollHeight); }
+  if (n > 1) el.innerHTML = cur;
+  if (h <= avail) return;
+  el.style.width = w + "px";
+  el.style.margin = "0 auto";
+  el.style.zoom = Math.max(0.6, Math.floor(avail / h * 1000) / 1000);
+}
+window.addEventListener("resize", fit);
+const fromHash = () => { const m = /^#step-(\d+)$/.exec(location.hash); return m ? +m[1] - 1 : 0; };
+$("prev").onclick = prev;
+$("next").onclick = next;
+document.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") next(); if (e.key === "ArrowLeft") prev(); });
+window.addEventListener("hashchange", () => { const n = fromHash(); if (n !== idx) render(n); });
+render(fromHash());
+</script>
+</body>
+</html>
