@@ -93,6 +93,8 @@
   .paper { background: #fffdf7; border: 1px solid #e8e2cf; border-radius: 6px; padding: 16px 18px; font: 13.5px/1.75 ui-monospace, Menlo, Consolas, monospace; box-shadow: 0 1px 0 #e8e2cf; }
   .paper .hd { text-align: center; font-weight: 700; border-bottom: 1px dashed #cfc7ad; padding-bottom: 6px; margin-bottom: 6px; }
   .paper .row { display: flex; justify-content: space-between; gap: 8px; }
+  .paper .row.hl { background: var(--onbg); color: var(--on); font-weight: 700; margin: 0 -8px; padding: 0 8px; border-radius: 4px; }
+  .paper .ft { border-top: 1px dashed #cfc7ad; margin-top: 6px; padding-top: 6px; color: var(--muted); font-size: 12.5px; }
   .rcpt > b { text-align: center; color: var(--on); font-size: 24px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .cols div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
@@ -207,8 +209,8 @@
 <script>
 // ---------- 전체 흐름 ----------
 const PLAN = [
-  { part: "과제 이해", items: ["과제 한 줄 요약", "만들 결과물 3개", "데이터 = 영수증 묶음", "지켜야 할 규칙"] },
-  { part: "분석 흐름", items: ["이상한 줄 찾기", "빈칸 채우기", "이상치 (IQR)", "이미지 → 숫자", "텍스트 → 숫자", "RFM 계산", "고객 그룹 나누기", "차트 6종", "인사이트 쓰는 법"] },
+  { part: "과제 이해", items: ["무엇을 하나", "무엇으로 하나", "무엇을 내나", "어떤 규칙을 지키나"] },
+  { part: "분석 흐름", items: ["데이터를 살펴본다", "빈칸을 채운다", "쓸 수 없는 줄을 뺀다", "너무 큰 금액을 찾는다", "이미지를 숫자로 바꾼다", "상품명을 숫자로 바꾼다", "숫자로 요약한다", "그래프 6종을 그린다", "고객 점수를 매긴다", "그룹으로 나눈다", "그룹별 전략을 제안한다"] },
 ];
 
 // ---------- 장면 조각 ----------
@@ -221,6 +223,7 @@ const ROWS = {
   ok:   ["536365", "85123A", "WHITE HANGING HEART T-LIGHT HOLDER", "6", "2.55", "17850"],
   can:  ["C536383", "35004C", "SET OF 3 COLOURED FLYING DUCKS", "-1", "4.65", "15311"],
   noc:  ["536544", "21773", "DECORATIVE ROSE BATHROOM BOTTLE", "1", "2.51", ""],
+  neg:  ["536589", "21777", "", "-10", "0.00", ""],
   zero: ["536414", "22139", "", "56", "0.00", ""],
 };
 function TBL(rows) { // rows: [키, 클래스, 이유, 강조할 칸 번호]
@@ -276,12 +279,12 @@ const MINI = {
 
 // ---------- 장면 ----------
 const SCENES = [
-  { t: "과제 한 줄 요약",
+  { t: "무엇을 하나",
     pages: [
       { t: "무엇을 하는 과제인가", say: "쇼핑몰 사장님이 <b>“우리 손님 중 누가 VIP고, 누가 떠나려 하고, 누가 새로 왔어?”</b>라고 묻는다고 생각하면 됩니다. 이 질문에 <b>데이터로 답하는 것</b>이 과제입니다.",
-        html: FLOW(["주문 기록 받기", "이상한 줄 정리", "고객별로 모아 점수 매기기", "VIP · 단골 · 신규 · 이탈", "그룹별 전략 제안"]) +
+        html: FLOW(["데이터를 내려받는다", "살펴본다", "다듬는다", "계산용 열을 만든다", "숫자와 그래프로 살펴본다", "고객 점수를 매기고 그룹으로 나눈다", "그룹별 전략을 제안한다"]) +
           '<div class="cards c3">' +
-          '<div class="in"' + D(0, .3, 1.2) + '><span class="k">받은 데이터</span><span class="big">541,910줄</span><p>영국 온라인 쇼핑몰의 1년치 주문 기록</p></div>' +
+          '<div class="in"' + D(0, .3, 1.2) + '><span class="k">판매 기록</span><span class="big">541,910줄</span><p>영수증 25,900장 안의 상품 줄. 영국 온라인 쇼핑몰 1년치</p></div>' +
           '<div class="in"' + D(1, .3, 1.2) + '><span class="k">분석 대상 고객</span><span class="big">4,338명</span><p>정리 후 고객번호가 있는 손님</p></div>' +
           '<div class="in on"' + D(2, .3, 1.2) + '><span class="k">최종 목표</span><span class="big">4개 이상 그룹</span><p>그룹마다 어떤 전략을 쓸지 제안</p></div></div>' },
       { t: "왜 이런 과제를 하나", say: "AI 모델도 결국 <b>잘 정리된 숫자</b>를 먹고 자랍니다. 이 과제는 지저분한 실제 데이터를 <b>분석할 수 있는 상태로 다듬는 기초 체력</b>을 기르는 연습입니다.",
@@ -291,28 +294,14 @@ const SCENES = [
           '<div class="in"' + D(2) + '><h5>코드를 다시 쓸 수 있어야 한다</h5><p>분석 과정을 <b>클래스 하나</b>로 묶어, 다른 데이터에도 그대로 쓰게 만듭니다.</p></div>' +
           '<div class="in on"' + D(3) + '><h5>숫자에서 결론을 끌어낸다</h5><p>“그래서 사장님은 무엇을 하면 되나?”까지 <b>근거와 함께</b> 제안합니다.</p></div></div>' },
     ],
-    tell: "주문 기록을 정리하고, 고객별 점수로 단골을 찾고, 그룹별 전략을 제안하는 과제입니다." },
+    tell: "판매 기록을 다듬고, 고객별 점수로 단골을 찾고, 그룹별 전략을 제안하는 과제입니다." },
 
-  { t: "만들 결과물 3개",
+  { t: "무엇으로 하나",
     pages: [
-      { t: "제출할 것", say: "GitHub 레포에 <b>세 파일</b>이 있어야 합니다. 비유하면 <b>분석 기계</b>, 기계를 돌린 <b>과정 기록</b>, 사장님께 드리는 <b>보고서</b>입니다.",
-        html: '<div class="cards c3">' +
-          '<div class="in"' + D(0) + '><span class="k">분석 기계</span><h5><code>src/pipeline.py</code><span class="badge todo">구현 예정</span></h5><p><code>DataAnalyzer</code> 클래스 하나. 데이터를 넣으면 정리하고, 숫자를 만들고, RFM 점수까지 계산합니다.</p></div>' +
-          '<div class="in"' + D(1) + '><span class="k">과정 기록</span><h5><code>notebooks/analysis_report.ipynb</code><span class="badge todo">구현 예정</span></h5><p>기계를 실제로 돌리고, 차트 6종과 “이 숫자는 이런 뜻” 해석을 적습니다.</p></div>' +
-          '<div class="in on"' + D(2) + '><span class="k">보고서</span><h5><code>README.md</code><span class="badge done">작성됨</span></h5><p>프로젝트 소개, 데이터 설명, 실행 방법, 그리고 <b>비즈니스 인사이트 3개 이상</b>.</p></div></div>' },
-      { t: "DataAnalyzer 클래스의 메서드", say: "과제가 꼭 있어야 한다고 정한 메서드는 <b>네 개</b>입니다. 이상치 기준(1.5배)이나 빈칸 채우는 방법처럼 <b>바꿀 수 있는 값은 인자</b>로 받게 만듭니다.",
-        html: FLOW(["<code>load_data()</code><br>불러오기", "<code>handle_missing_values()</code><br>빈칸 처리", "<code>detect_outliers()</code><br>이상치 찾기", "<code>calculate_rfm()</code><br>RFM 점수"]) +
-          '<div class="src in"' + D(0, 0, 2) + '><div class="lb">예시 · 과제 문서의 구조 (구현 예정)</div><pre>class DataAnalyzer:\n    def load_data(self): ...\n    def handle_missing_values(self, strategy="median", group_col=None): ...\n<span class="key">    def detect_outliers(self, column, threshold=1.5): ...</span>    def calculate_rfm(self, customer_col, date_col, amount_col): ...</pre></div>' },
-    ],
-    tell: "pipeline.py는 계산을, 노트북은 과정과 차트를, README는 결론을 담당합니다." },
-
-  { t: "데이터 = 영수증 묶음",
-    pages: [
-      { t: "영수증 한 장이 표 한 줄", say: "주문 데이터는 <b>영수증 54만 줄</b>입니다. 한 줄에 <b>누가 · 언제 · 무엇을 · 몇 개 · 얼마에</b> 샀는지가 8칸으로 나뉘어 있습니다.",
+      { t: "영수증 안의 상품 한 줄 = 표 한 줄", say: "판매 기록에는 <b>영수증 25,900장</b>이 있고, 영수증마다 산 상품이 한 줄씩 적혀 있습니다. 이 상품 줄을 모두 합치면 <b>541,910줄</b>입니다. 영수증 536365는 상품이 7줄이라 표에서도 7줄입니다. 그중 <b>맨 위 한 줄</b>이 표의 한 줄이 되고, 8칸으로 나뉩니다.",
         html: '<div class="rcpt"><div class="paper in"><div class="hd">RECEIPT #536365</div>' +
-          '<div class="row"><span>2010-12-01 08:26</span></div><div class="row"><span>Customer</span><span>17850</span></div>' +
-          '<div class="row"><span>85123A HEART HOLDER</span></div><div class="row"><span>6 × 2.55</span><span>15.30</span></div>' +
-          '<div class="row"><span>United Kingdom</span></div></div><b class="in"' + D(0, 0, .5) + '>→</b><div class="cols">' +
+          '<div class="row hl"><span>HEART T-LIGHT HOLDER</span><span>6×2.55</span></div><div class="row"><span>WHITE METAL LANTERN</span><span>6×3.39</span></div><div class="row"><span>CUPID HEARTS HANGER</span><span>8×2.75</span></div><div class="row"><span>UNION FLAG BOTTLE</span><span>6×3.39</span></div><div class="row"><span>RED WOOLLY HOTTIE</span><span>6×3.39</span></div><div class="row"><span>BABUSHKA BOXES</span><span>2×7.65</span></div><div class="row"><span>STAR T-LIGHT HOLDER</span><span>6×4.25</span></div>' +
+          '<div class="ft">고객 17850 · 2010-12-01 08:26</div></div><b class="in"' + D(0, 0, .5) + '>→</b><div class="cols">' +
           [["Invoice", "536365", "영수증 번호"], ["StockCode", "85123A", "상품 코드"], ["Description", "WHITE HANGING HEART…", "상품명 · 글자"], ["Quantity", "6", "수량 · 숫자"],
            ["InvoiceDate", "2010-12-01 08:26", "날짜"], ["Price", "2.55", "가격 · 숫자"], ["Customer ID", "17850", "고객 번호"], ["Country", "United Kingdom", "나라 · 범주"]]
             .map(([c, v, m], i) => '<div class="in' + ([3, 4, 5, 6].includes(i) ? " key" : "") + '"' + D(i, .15, .8) + '><i>' + c + '</i><span>' + v + "<br><small style=\"color:var(--muted)\">" + m + "</small></span></div>").join("") +
@@ -325,11 +314,24 @@ const SCENES = [
       { t: "데이터는 어디서 왔나", say: "과제는 데이터를 주지 않고 <b>직접 구하라</b>고 합니다. 공개 데이터 두 개를 받아 <code>data/prepare_data.py</code>로 합쳤습니다.",
         html: '<div class="cards c2">' +
           '<div class="in"' + D(0) + '><span class="k">주문 기록 · CC BY 4.0</span><h5>UCI Online Retail II</h5><p>영국 온라인 선물가게의 실제 주문. 2010-12-01 ~ 2011-12-09, 38개국, 541,910줄.</p></div>' +
-          '<div class="in"' + D(1) + '><span class="k">상품 이미지 · MIT</span><h5>Fashion-MNIST</h5><p>28×28 흑백 옷 사진. 상품코드 4,070개에 순서대로 한 장씩 붙였습니다. <b>실제 상품 사진은 아니라서</b> 단골 분석에는 쓰지 않고, 이미지를 숫자로 바꾸는 연습에만 씁니다.</p></div></div>' },
+          '<div class="in"' + D(1) + '><span class="k">상품 이미지 · MIT</span><h5>Fashion-MNIST</h5><p>28×28 흑백 옷 · 신발 그림. 상품코드 4,070개를 번호 순으로 세워 <b>순서대로 짝지었습니다</b>(가상 짝짓기 · 예: 풍선 지구본 ↔ 신발 그림). <b>실제 상품 사진이 아니라서</b> 숫자로 바꾸는 계산 연습에만 씁니다.</p></div></div>' },
     ],
-    tell: "주문 한 줄 = 영수증 한 장입니다. 고객번호 · 날짜 · 수량 × 가격이 RFM의 재료입니다." },
+    tell: "표 한 줄 = 영수증 안의 상품 한 줄입니다(영수증 25,900장, 상품 줄 541,910개). 고객번호 · 날짜 · 수량 × 가격이 RFM의 재료입니다." },
 
-  { t: "지켜야 할 규칙",
+  { t: "무엇을 내나",
+    pages: [
+      { t: "제출할 것", say: "GitHub 레포에 <b>세 파일</b>이 있어야 합니다. 비유하면 <b>분석 기계</b>, 기계를 돌린 <b>과정 기록</b>, 사장님께 드리는 <b>보고서</b>입니다.",
+        html: '<div class="cards c3">' +
+          '<div class="in"' + D(0) + '><span class="k">분석 기계</span><h5><code>src/pipeline.py</code><span class="badge todo">구현 예정</span></h5><p><code>DataAnalyzer</code> 클래스 하나. 데이터를 넣으면 정리하고, 숫자를 만들고, RFM 점수까지 계산합니다.</p></div>' +
+          '<div class="in"' + D(1) + '><span class="k">과정 기록</span><h5><code>notebooks/analysis_report.ipynb</code><span class="badge todo">구현 예정</span></h5><p>기계를 실제로 돌리고, 차트 6종과 “이 숫자는 이런 뜻” 해석을 적습니다.</p></div>' +
+          '<div class="in on"' + D(2) + '><span class="k">보고서</span><h5><code>README.md</code><span class="badge done">작성됨</span></h5><p>프로젝트 소개, 데이터 설명, 실행 방법, 그리고 <b>비즈니스 인사이트 3개 이상</b>.</p></div></div>' },
+      { t: "DataAnalyzer 클래스의 메서드", say: "과제가 꼭 있어야 한다고 정한 메서드는 <b>네 개</b>입니다. 이상치 기준(1.5배)이나 빈칸 채우는 방법처럼 <b>바꿀 수 있는 값은 인자</b>로 받게 만듭니다.",
+        html: FLOW(["<code>load_data()</code><br>불러오기", "<code>handle_missing_values()</code><br>빈칸 처리", "<code>detect_outliers()</code><br>이상치 찾기", "<code>calculate_rfm()</code><br>RFM 점수"]) +
+          '<div class="src in"' + D(0, 0, 2) + '><div class="lb">예시 · 과제 문서의 구조 (구현 예정)</div><pre>class DataAnalyzer:\n    def load_data(self): ...\n    def handle_missing_values(self, strategy="median", group_col=None): ...\n<span class="key">    def detect_outliers(self, column, threshold=1.5): ...</span>    def calculate_rfm(self, customer_col, date_col, amount_col): ...</pre></div>' },
+    ],
+    tell: "pipeline.py는 계산을, 노트북은 과정과 차트를, README는 결론을 담당합니다." },
+
+  { t: "어떤 규칙을 지키나",
     pages: [
       { t: "쓸 수 있는 도구", say: "도구는 <b>NumPy · Pandas · Matplotlib · Seaborn</b> 네 개만 씁니다. 다 만들어진 기능을 가져다 쓰지 말고, 원리를 <b>직접 구현</b>하라는 뜻입니다.",
         html: '<div class="cards c2">' +
@@ -340,44 +342,66 @@ const SCENES = [
     ],
     tell: "허용 도구 4개만 쓰고, IQR · 이미지 통계 · RFM은 직접 구현합니다." },
 
-  { t: "이상한 줄 찾기",
+  { t: "데이터를 살펴본다",
     pages: [
-      { t: "정상 주문", say: "평범한 주문입니다. 수량과 가격이 양수이고, 누가 샀는지(고객번호)도 있습니다.",
-        html: TBL([["ok", "hl", ""]]) },
-      { t: "① 취소 주문 · 수량이 음수", say: "영수증 번호 앞에 <b>C(Cancel)</b>가 붙고 수량이 <b>-1</b>입니다. “1개 샀다”가 아니라 <b>“1개 돌려받았다”</b>는 기록입니다. 가게 장부에서 환불을 마이너스로 적는 것과 같습니다. 이런 줄이 <b>9,288줄</b> 있습니다.",
-        html: TBL([["ok", "", ""], ["can", "flag", "취소 · 음수"]]) },
-      { t: "② 고객번호가 빈칸", say: "비회원 구매처럼 <b>누가 샀는지 모르는</b> 주문입니다. 누구인지 모르니 단골인지 따질 수 없어서 <b>RFM에서는 뺍니다</b>. 전체의 <b>24.9%(135,080줄)</b>나 됩니다.",
-        html: TBL([["ok", "", ""], ["can", "flag", "취소 · 음수", ".1"], ["noc", "flag", "고객 모름"]]) },
-      { t: "③ 가격 0 · 상품명 빈칸", say: "재고 정정이나 무료 증정 같은 <b>장부 정리용 기록</b>입니다. 매출이 아니므로 뺍니다. 가격이 0 이하인 줄은 <b>2,517줄</b>입니다.",
-        html: TBL([["ok", "", ""], ["can", "flag", "취소 · 음수", ".1"], ["noc", "flag", "고객 모름", ".1"], ["zero", "flag", "가격 0"]]) },
-      { t: "정리하면 이만큼 남는다", say: "세 종류를 걸러 내면 <b>541,910줄 → 397,885줄</b>이 남습니다. 이 깨끗한 영수증으로 고객 <b>4,338명</b>의 점수를 계산합니다.",
-        html: '<div class="bars">' +
-          '<div class="bar in"' + D(0) + '><span>받은 그대로</span><div class="tr"><i style="--w:100%"></i></div><b>541,910</b></div>' +
-          '<div class="bar cut in"' + D(1, .5) + '><span>고객번호 빈칸</span><div class="tr"><i style="--w:24.9%;--d:.6s"></i></div><b>−135,080</b></div>' +
-          '<div class="bar cut in"' + D(2, .5) + '><span>취소 · 음수 · 가격 0</span><div class="tr"><i style="--w:1.7%;--d:1.1s"></i></div><b>−8,945</b></div>' +
-          '<div class="bar in"' + D(3, .5) + '><span><b style="color:var(--on)">분석에 쓰는 줄</b></span><div class="tr"><i style="--w:73.4%;--d:1.6s"></i></div><b>397,885</b></div></div>' },
+      { t: "info() · 크기 · 종류 · 빈칸", say: "먼저 표가 <b>몇 줄, 몇 칸</b>인지, 칸마다 <b>어떤 종류</b>인지, <b>빈칸</b>이 얼마나 되는지 봅니다. 해석 예: <b>고객번호가 4줄 중 1줄꼴로 비어 있어</b>, 이 줄들은 단골 계산에 쓸 수 없다.",
+        html: '<div class="cards c3">' +
+          '<div class="in"' + D(0) + '><span class="k">크기</span><span class="big">541,910 × 8</span><p>줄 541,910개, 칸 8개</p></div>' +
+          '<div class="in"' + D(1) + '><span class="k">종류</span><span class="big">4가지</span><p>글자 4칸 · 정수 1칸(수량) · 실수 2칸(가격, 고객번호) · 날짜 1칸</p></div>' +
+          '<div class="in no"' + D(2) + '><span class="k">빈칸</span><span class="big" style="color:var(--bad)">135,080</span><p>고객번호 빈칸(24.9%). 상품명 빈칸은 1,454개</p></div></div>' },
+      { t: "describe() · 값의 범위", say: "숫자 칸의 평균 · 중앙값 · 최소 · 최대를 봅니다. 해석 예: <b>최소값이 마이너스</b>라 취소 · 장부 기록이 섞여 있고, <b>평균이 중앙값보다 훨씬 커서</b> 일부 큰 값이 평균을 끌어올린다.",
+        html: '<table class="tbl in"><tr><th></th><th>평균</th><th>중앙값</th><th>최소</th><th>최대</th></tr>' +
+          '<tr><td>수량 Quantity</td><td class="m">9.55</td><td class="m">3</td><td class="m" style="color:var(--bad)">-80,995</td><td class="m">80,995</td></tr>' +
+          '<tr><td>가격 Price</td><td class="m">4.61</td><td class="m">2.08</td><td class="m" style="color:var(--bad)">-11,062.06</td><td class="m">38,970.00</td></tr></table>' },
+      { t: "head() · 실제 모양", say: "맨 위 5줄을 직접 봅니다. 해석 예: <b>5줄이 모두 영수증 536365</b>입니다. 영수증 한 장이 여러 줄로 되어 있다는 뜻입니다.",
+        html: '<table class="tbl in"><tr><th>영수증</th><th>상품코드</th><th>상품명</th><th>수량</th><th>가격</th><th>고객번호</th></tr>' +
+          [["85123A", "WHITE HANGING HEART T-LIGHT HOLDER", 6, "2.55"], ["71053", "WHITE METAL LANTERN", 6, "3.39"], ["84406B", "CREAM CUPID HEARTS COAT HANGER", 8, "2.75"], ["84029G", "KNITTED UNION FLAG HOT WATER BOTTLE", 6, "3.39"], ["84029E", "RED WOOLLY HOTTIE WHITE HEART.", 6, "3.39"]]
+            .map(([c, d, q, p]) => '<tr><td class="m">536365</td><td class="m">' + c + "</td><td>" + d + '</td><td class="m">' + q + '</td><td class="m">' + p + '</td><td class="m">17850</td></tr>').join("") + "</table>" },
     ],
-    tell: "취소(C · 음수), 고객번호 빈칸, 가격 0인 줄은 단골 계산에서 뺍니다." },
+    tell: "info로 크기 · 종류 · 빈칸을, describe로 값의 범위를, head로 실제 모양을 보고, 각각 뜻을 한 문장씩 적습니다." },
 
-  { t: "빈칸 채우기",
+  { t: "빈칸을 채운다",
     pages: [
       { t: "빈칸은 두 종류", say: "빈칸이라고 다 똑같이 처리하지 않습니다. <b>채울 근거가 있으면 채우고</b>, 없으면 뺍니다.",
         html: '<div class="cards c2">' +
-          '<div class="in on"' + D(0) + '><span class="k">채울 수 있음</span><h5>상품명 빈칸 · 1,454줄</h5><p>같은 상품코드의 다른 줄에 이름이 있습니다. 그중 <b>1,342줄</b>은 채울 수 있습니다.</p></div>' +
+          '<div class="in on"' + D(0) + '><span class="k">채울 수 있음</span><h5>상품명 빈칸 · 1,454줄</h5><p>같은 상품코드의 다른 줄에 이름이 있습니다. 그중 <b>1,342줄</b>은 채울 수 있습니다. 이 줄들은 고객번호도 없어 다음 단계에서 빠지므로 <b>RFM에는 영향이 없고</b>, 상품명 길이 계산에 쓰입니다.</p></div>' +
           '<div class="in no"' + D(1) + '><span class="k">채울 수 없음</span><h5>고객번호 빈칸 · 135,080줄</h5><p>누가 샀는지 추측할 근거가 없습니다. 지어내면 분석이 틀어지므로 <b>뺍니다</b>.</p></div></div>' },
       { t: "같은 그룹에서 가져오기", say: "상품코드 <b>22139</b>는 다른 988줄에서 이름이 <b>RETROSPOT TEA SET CERAMIC 11 PC</b>입니다. 같은 코드끼리 묶어(<code>groupby</code>) 가장 많이 쓰인 이름을 빈칸에 넣습니다. 과제의 <b>“그룹별 결측치 대치”</b>가 바로 이것입니다.",
         html: FLOW(["상품코드로 묶기", "그 묶음에서 가장 흔한 이름", "빈칸에 넣기"]) +
           '<table class="tbl in"' + D(0, 0, 1) + '><tr><th>영수증</th><th>상품코드</th><th>상품명</th></tr>' +
           '<tr><td class="m">536381</td><td class="m">22139</td><td>RETROSPOT TEA SET CERAMIC 11 PC</td></tr>' +
           '<tr class="hl"><td class="m">536414</td><td class="m">22139</td><td class="fill" style="--d:1.8s">RETROSPOT TEA SET CERAMIC 11 PC</td></tr></table>' },
-      { t: "전체 평균보다 그룹 값이 정확한 이유", say: "가격 빈칸을 <b>전체 상품 평균</b>으로 채우면 찻잔 세트와 배송비가 섞인 엉뚱한 값이 들어갑니다. <b>같은 상품끼리의 값</b>을 쓰면 실제에 훨씬 가깝습니다. 이상치에 덜 흔들리도록 평균 대신 <b>중앙값</b>을 쓰기도 합니다.",
+      { t: "전체 평균보다 그룹 값이 정확한 이유", say: "(예시) 가격 빈칸을 <b>전체 상품 평균</b>으로 채우면 찻잔 세트와 배송비가 섞인 엉뚱한 값이 들어갑니다. <b>같은 상품끼리의 값</b>을 쓰면 실제에 훨씬 가깝습니다. 이상치에 덜 흔들리도록 평균 대신 <b>중앙값</b>을 쓰기도 합니다.",
         html: '<div class="cards c2">' +
           '<div class="in no"' + D(0) + '><h5>전체로 채우기</h5><p>모든 상품을 섞은 평균 → 비싼 상품과 싼 상품이 뒤섞임</p></div>' +
           '<div class="in on"' + D(1) + '><h5>그룹으로 채우기</h5><p>같은 상품코드끼리의 값 → 그 상품에 맞는 값</p></div></div>' },
     ],
     tell: "근거가 있는 빈칸(상품명)은 같은 상품코드 그룹에서 채우고, 근거가 없는 빈칸(고객번호)은 뺍니다." },
 
-  { t: "이상치 (IQR)",
+  { t: "쓸 수 없는 줄을 뺀다",
+    pages: [
+      { t: "기준: 손님의 실제 구매인가?", say: "평범한 주문입니다. 수량과 가격이 양수이고, 누가 샀는지(고객번호)도 있습니다. 아래 네 가지에 걸리면 <b>위에서부터 차례로</b> 뺍니다.",
+        html: TBL([["ok", "hl", ""]]) },
+      { t: "① 영수증 번호가 C로 시작", say: "영수증 번호 앞에 <b>C(Cancel)</b>가 붙고 수량이 <b>-1</b>입니다. “1개 샀다”가 아니라 <b>“1개 돌려받았다”</b>는 기록입니다. <b>9,288줄</b>을 뺍니다.",
+        html: TBL([["ok", "", ""], ["can", "flag", "① 취소"]]) },
+      { t: "② 수량이 0 이하", say: "C가 없는데 수량이 마이너스인 줄입니다. 재고 정정 같은 <b>장부 기록</b>이라 구매가 아닙니다. <b>1,336줄</b>을 뺍니다.",
+        html: TBL([["ok", "", ""], ["can", "flag", "① 취소", ".1"], ["neg", "flag", "② 수량 0 이하"]]) },
+      { t: "③ 가격이 0 이하", say: "무료 증정이나 장부 정리처럼 <b>매출이 아닌</b> 기록입니다. <b>1,181줄</b>을 뺍니다.",
+        html: TBL([["ok", "", ""], ["can", "flag", "① 취소", ".1"], ["neg", "flag", "② 수량 0 이하", ".1"], ["zero", "flag", "③ 가격 0"]]) },
+      { t: "④ 고객번호가 없음", say: "비회원 구매처럼 <b>누가 샀는지 모르는</b> 주문입니다. 점수를 줄 사람이 없어서 뺍니다. 앞에서 이미 빠진 줄을 제외하면 <b>132,220줄</b>입니다.",
+        html: TBL([["ok", "", ""], ["can", "flag", "① 취소", ".1"], ["neg", "flag", "② 수량 0 이하", ".1"], ["zero", "flag", "③ 가격 0", ".1"], ["noc", "flag", "④ 고객 모름"]]) },
+      { t: "정리하면 이만큼 남는다", say: "네 가지를 차례로 빼면 <b>541,910줄 → 397,885줄</b>이 남습니다. 이 줄들로 고객 <b>4,338명</b>의 점수를 계산합니다.",
+        html: '<div class="bars">' +
+          '<div class="bar in"' + D(0) + '><span>원본</span><div class="tr"><i style="--w:100%"></i></div><b>541,910</b></div>' +
+          '<div class="bar cut in"' + D(1, .4) + '><span>① 취소</span><div class="tr"><i style="--w:1.71%;--d:.5s"></i></div><b>−9,288</b></div>' +
+          '<div class="bar cut in"' + D(2, .4) + '><span>② 수량 0 이하</span><div class="tr"><i style="--w:0.5%;--d:.9s"></i></div><b>−1,336</b></div>' +
+          '<div class="bar cut in"' + D(3, .4) + '><span>③ 가격 0 이하</span><div class="tr"><i style="--w:0.5%;--d:1.3s"></i></div><b>−1,181</b></div>' +
+          '<div class="bar cut in"' + D(4, .4) + '><span>④ 고객번호 없음</span><div class="tr"><i style="--w:24.4%;--d:1.7s"></i></div><b>−132,220</b></div>' +
+          '<div class="bar in"' + D(5, .4) + '><span><b style="color:var(--on)">남은 줄</b></span><div class="tr"><i style="--w:73.42%;--d:2.1s"></i></div><b>397,885</b></div></div>' },
+    ],
+    tell: "취소(C) → 수량 0 이하 → 가격 0 이하 → 고객번호 없음 순서로 빼서 397,885줄이 남습니다." },
+
+  { t: "너무 큰 금액을 찾는다",
     pages: [
       { t: "값을 크기순으로 줄 세우기", say: "예시로 주문금액 12개를 수직선에 찍었습니다. 대부분 20 이하인데 <b>48, 95</b>가 멀리 떨어져 있습니다. 어디부터 “너무 크다”고 할지 <b>기준</b>이 필요합니다.",
         html: IQR(0) },
@@ -385,18 +409,31 @@ const SCENES = [
         html: IQR(1) },
       { t: "1.5배 넘으면 이상치", say: "<b>Q3 + 1.5 × IQR</b>보다 크거나 <b>Q1 − 1.5 × IQR</b>보다 작으면 이상치로 봅니다. 1.5는 관례적인 값이라 <code>threshold</code> 인자로 바꿀 수 있게 만듭니다.",
         html: IQR(2) },
-      { t: "실제 데이터에 적용하면", say: "정리한 주문 397,885줄의 금액에 적용하면 상한이 <b>42.48</b>이고, 이를 넘는 줄이 <b>31,241줄(7.9%)</b>입니다. 평균은 <b>22.4</b>, 중앙값은 <b>11.8</b>로 평균이 두 배 가까이 큽니다. 소수의 큰 주문이 평균을 끌어올린다는 뜻입니다.",
+      { t: "실제 데이터에 적용하면", say: "정리한 397,885줄의 <b>한 줄 금액(수량 × 가격)</b>에 적용하면 기준선이 <b>42.48</b>이고, 이를 넘는 줄이 <b>31,241줄(7.85%)</b>입니다. 그런데 이 줄들이 <b>매출의 50.7%</b>를 차지합니다.",
         html: '<div class="cards c3">' +
           '<div class="in"' + D(0) + '><span class="k">Q1</span><span class="big">4.68</span></div>' +
           '<div class="in"' + D(1) + '><span class="k">Q3</span><span class="big">19.80</span></div>' +
           '<div class="in no"' + D(2) + '><span class="k">상한 (Q3 + 1.5 × 15.12)</span><span class="big" style="color:var(--bad)">42.48</span></div></div>' +
-          '<div class="cards in" style="margin-top:12px;--d:1.4s"><div><h5>이상치 = 오류는 아니다</h5><p>42.48을 넘는 주문에는 <b>대량 구매 도매 손님</b>도 있습니다. 무조건 지우지 말고, 처리 전후 분포를 <b>박스플롯</b>으로 비교한 뒤 이유와 함께 결정합니다.</p></div></div>' },
+          '<div class="cards in" style="margin-top:12px;--d:1.4s"><div><h5>지우지 않고 표시만 한다</h5><p>예: 서랍장 16개 × 4.95 = 79.20처럼 한 번에 많이 산 <b>정상 주문</b>입니다. 지우면 가장 많이 사는 손님의 구매가 사라지므로, 줄마다 “큰 금액?” 칸만 추가하고 <b>RFM은 원래 금액</b>으로 계산합니다.</p></div></div>' },
+      { t: "처리 전 · 후 상자그림", say: "과제가 요구하는 그림입니다. <b>처리 전</b>은 큰 금액 때문에 눈금이 17만까지 늘어나 상자가 바닥에 납작하게 붙습니다. <b>처리 후</b>는 그림을 그릴 때만 42.48보다 큰 값을 42.48로 낮춰, 상자가 잘 보입니다. 줄을 지운 게 아니라 <b>그림에서만 자리를 옮긴 것</b>입니다.",
+        html: '<div class="in"><svg viewBox="0 0 600 300" role="img" aria-label="처리 전 상자그림은 납작하고 처리 후 상자그림은 잘 보인다" style="width:100%;height:auto;display:block">' +
+          '<rect x="1" y="1" width="290" height="298" rx="10" fill="#fef3f2" stroke="#fecdca"/><text x="146" y="26" text-anchor="middle" font-size="14.5" font-weight="700" fill="#b4232f">처리 전: 원래 금액 그대로</text>' +
+          '<g font-size="11" fill="#6b7280"><line x1="62" y1="250" x2="62" y2="50" stroke="#d1d5db"/><text x="56" y="254" text-anchor="end">0</text><text x="56" y="193" text-anchor="end">5만</text><text x="56" y="136" text-anchor="end">10만</text><text x="56" y="79" text-anchor="end">15만</text></g>' +
+          '<g fill="none" stroke="#b4232f" stroke-width="1.6"><circle cx="140" cy="58" r="4.5"/><circle cx="140" cy="162" r="4.5"/><circle cx="140" cy="206" r="4.5"/><circle cx="140" cy="240" r="4"/><circle cx="140" cy="243" r="4"/><circle cx="140" cy="246" r="4"/></g>' +
+          '<rect x="100" y="248" width="80" height="3" fill="#2563eb"/><g font-size="12" fill="#1f2937"><text x="152" y="62">168,469.60</text><text x="152" y="166">77,183.60</text><text x="152" y="210">38,970.00</text></g>' +
+          '<text x="146" y="274" text-anchor="middle" font-size="12.5" font-weight="700" fill="#b4232f">↑ 상자가 바닥에 납작하게 붙어 안 보임</text><text x="146" y="291" text-anchor="middle" font-size="11.5" fill="#6b7280">눈금이 17만까지 늘어나 4~20이 바닥과 같아짐</text>' +
+          '<rect x="309" y="1" width="290" height="298" rx="10" fill="#e7f6ec" stroke="#abefc6"/><text x="454" y="26" text-anchor="middle" font-size="14.5" font-weight="700" fill="#15803d">처리 후: 42.48로 낮춰 그림</text>' +
+          '<g font-size="11" fill="#6b7280"><line x1="370" y1="250" x2="370" y2="50" stroke="#d1d5db"/><text x="364" y="254" text-anchor="end">0</text><text x="364" y="210" text-anchor="end">10</text><text x="364" y="165" text-anchor="end">20</text><text x="364" y="121" text-anchor="end">30</text><text x="364" y="77" text-anchor="end">40</text></g>' +
+          '<g stroke="#1f2937" stroke-width="2"><line x1="440" y1="229" x2="440" y2="250"/><line x1="440" y1="162" x2="440" y2="61"/><line x1="420" y1="250" x2="460" y2="250"/><line x1="420" y1="61" x2="460" y2="61"/></g>' +
+          '<rect x="400" y="162" width="80" height="67" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/><line x1="400" y1="198" x2="480" y2="198" stroke="#2563eb" stroke-width="3"/><circle cx="440" cy="61" r="5" fill="none" stroke="#b4232f" stroke-width="1.8"/>' +
+          '<g font-size="12" fill="#1f2937"><text x="470" y="58">42.48 (큰 줄 31,241개가</text><text x="470" y="72">여기로 모임)</text><text x="488" y="166">19.80</text><text x="488" y="202" fill="#2563eb" font-weight="700">11.80</text><text x="488" y="233">4.68</text></g>' +
+          '<text x="454" y="274" text-anchor="middle" font-size="12.5" font-weight="700" fill="#15803d">↑ 상자가 잘 보임</text><text x="454" y="291" text-anchor="middle" font-size="11.5" fill="#6b7280">“보통 한 줄은 5~20 정도”를 바로 읽을 수 있음</text></svg></div>' },
     ],
-    tell: "IQR = Q3 − Q1. 정상 범위는 Q1 − 1.5×IQR ~ Q3 + 1.5×IQR이고, 가운데 절반만 보므로 극단값에 잘 흔들리지 않습니다." },
+    tell: "IQR = Q3 − Q1. 정상 범위는 Q1 − 1.5×IQR ~ Q3 + 1.5×IQR이고, 가운데 절반만 보므로 극단값에 잘 흔들리지 않습니다. 찾은 줄은 지우지 않고 표시만 합니다." },
 
-  { t: "이미지 → 숫자",
+  { t: "이미지를 숫자로 바꾼다",
     pages: [
-      { t: "이미지는 숫자 표다", say: "상품 10002번에 붙은 실제 이미지(운동화)입니다. 컴퓨터에게 흑백 이미지는 <b>0(검정) ~ 255(흰색) 숫자가 적힌 표</b>입니다. 여기서는 28×28을 <code>[::2, ::2]</code>로 한 칸씩 건너뛰어 14×14로 줄여 보여 줍니다.",
+      { t: "이미지는 숫자 표다", say: "상품 10002번(풍선 지구본)에 짝지어 둔 그림(신발)입니다. 가상 짝이라 상품과는 관계가 없습니다. 컴퓨터에게 흑백 이미지는 <b>0(검정) ~ 255(흰색) 숫자가 적힌 표</b>입니다. 여기서는 28×28을 <code>[::2, ::2]</code>로 한 칸씩 건너뛰어 14×14로 줄여 보여 줍니다.",
         html: '<div class="img2">' + PX(false) + '<div class="stat"><div class="in"' + D(0, 0, .3) + '><span class="k">크기</span><div class="v">28 × 28</div><p>숫자 784개가 사진 한 장</p></div><div class="in"' + D(1, .4, .3) + '><span class="k">상품 전체</span><div class="v">4,070장</div><p>배열 모양 <code>(4070, 28, 28)</code></p></div></div></div>' },
       { t: "격자 속 숫자", say: "같은 그림에 숫자를 적었습니다. <b>밝은 물체가 있는 곳은 숫자가 크고</b>, 검은 바탕은 0입니다.",
         html: '<div class="img2">' + PX(true) + '<div class="stat"><div class="in"' + D(0, 0, 1.2) + '><span class="k">읽는 법</span><p>위쪽 4줄은 모두 0 → 검은 바탕<br>가운데 아래쪽 245, 251 → 가장 밝은 밑창</p></div></div></div>' },
@@ -408,9 +445,9 @@ const SCENES = [
         html: FLOW(["(4070, 28, 28) 배열", "<code>axis=(1, 2)</code>로 픽셀 축을 접기", "(4070,) 상품별 숫자"]) +
           '<div class="src in"' + D(0, 0, 1.5) + '><div class="lb">예시 코드 (구현 예정)</div><pre>images = data["images"].astype(float)   # uint8 그대로 계산하면 255를 넘을 때 넘침\n<span class="key">img_mean = images.mean(axis=(1, 2))      # 상품마다 밝기 1개</span><span class="key">img_std  = images.std(axis=(1, 2))       # 상품마다 대비 1개</span></pre></div>' },
     ],
-    tell: "이미지 = 숫자 표. 평균은 밝기, 표준편차는 대비이고, axis=(1, 2)로 4,070장을 반복문 없이 한 번에 계산합니다." },
+    tell: "이미지 = 숫자 표. 평균은 밝기, 표준편차는 대비이고, axis=(1, 2)로 4,070장을 반복문 없이 한 번에 계산합니다. 계산해서 표로 보여 주면 끝이고, 손님 분석에는 쓰지 않습니다." },
 
-  { t: "텍스트 → 숫자",
+  { t: "상품명을 숫자로 바꾼다",
     pages: [
       { t: "상품명을 쪼개서 세기", say: "글자도 숫자로 바꿀 수 있습니다. 상품명을 <b>띄어쓰기로 쪼개 단어 수</b>를 세고, <b>글자 수</b>도 셉니다. 두 숫자가 표의 새 칸이 됩니다.",
         html: '<div class="words"><div class="orig in">WHITE HANGING HEART T-LIGHT HOLDER</div><div class="chips">' +
@@ -419,7 +456,33 @@ const SCENES = [
     ],
     tell: "상품명 → 단어 수와 글자 수. 빈칸이 남아 있으면 결과도 빈칸이 되므로, 빈칸을 먼저 채웁니다." },
 
-  { t: "RFM 계산",
+  { t: "숫자로 요약한다",
+    pages: [
+      { t: "평균 · 중앙값 · 표준편차 · 사분위수", say: "정리한 397,885줄의 한 줄 금액을 숫자 몇 개로 요약합니다(미리 계산한 실제 값). 해석 예: <b>평균 22.40이 중앙값 11.80의 약 2배</b>라, 소수의 큰 주문이 평균을 끌어올린다. “보통 한 줄”은 중앙값으로 말하는 게 정확하다.",
+        html: '<div class="cards c3">' +
+          '<div class="in"' + D(0) + '><span class="k">평균</span><span class="big">22.40</span><p>모두 더해 줄 수로 나눈 값</p></div>' +
+          '<div class="in on"' + D(1) + '><span class="k">중앙값</span><span class="big">11.80</span><p>줄 세웠을 때 딱 가운데</p></div>' +
+          '<div class="in"' + D(2) + '><span class="k">표준편차</span><span class="big">309.07</span><p>값이 평균에서 얼마나 퍼져 있나</p></div></div>' +
+          '<div class="cards in" style="margin-top:12px;--d:1.2s"><div><span class="k">사분위수</span><p>25% 지점 <b>4.68</b> · 50% 지점 <b>11.80</b> · 75% 지점 <b>19.80</b></p></div></div>' },
+      { t: "두 값의 관계 (상관관계)", say: "상관계수는 <b>-1 ~ 1</b>입니다. 1에 가까우면 함께 커지고, 0이면 관계가 없습니다. 과제는 <b>2쌍 이상</b>을 구하고 뜻을 적으라고 합니다(미리 계산한 실제 값).",
+        html: '<div class="cards c3">' +
+          '<div class="in on"' + D(0) + '><span class="k">수량 ↔ 한 줄 금액</span><span class="big">0.91</span><p>많이 사면 금액도 거의 그대로 커진다</p></div>' +
+          '<div class="in on"' + D(1) + '><span class="k">구매 횟수 ↔ 총금액 (손님별)</span><span class="big">0.55</span><p>자주 오는 손님이 대체로 더 많이 쓴다</p></div>' +
+          '<div class="in"' + D(2) + '><span class="k">가격 ↔ 수량</span><span class="big">0.00</span><p>비싼 물건이라고 적게 사는 경향은 없다</p></div></div>' },
+    ],
+    tell: "평균 · 중앙값 · 표준편차 · 사분위수로 요약하고, 상관관계 2쌍 이상에 뜻을 한 문장씩 적습니다." },
+
+  { t: "그래프 6종을 그린다",
+    pages: [
+      { t: "차트마다 답하는 질문이 다르다", say: "여섯 종류를 <b>각각 1개 이상</b> 그립니다. 모든 차트에 <b>제목과 축 이름</b>이 있어야 합니다.",
+        html: '<div class="charts">' +
+          [["hist", "히스토그램", "값이 어디에 몰려 있나?", "한 줄 금액 분포"], ["box", "박스플롯", "이상치가 얼마나 있나?", "이상치 처리 전후 비교"], ["bar", "막대그래프", "나라마다 매출이 얼마인가?", "나라별 매출"],
+           ["heat", "히트맵", "어떤 값끼리 같이 움직이나?", "상관행렬"], ["scat", "산점도", "두 값은 어떤 관계인가?", "구매 횟수 vs 금액"], ["line", "라인차트", "시간에 따라 어떻게 변하나?", "월별 매출 추이"]]
+            .map(([k, h, q, u], i) => '<div class="in"' + D(i, .2) + ">" + MINI[k] + "<h5>" + h + "</h5><p>" + q + "</p><small>" + u + "</small></div>").join("") + "</div>" },
+    ],
+    tell: "히스토그램(분포) · 박스플롯(이상치) · 막대(개수) · 히트맵(상관) · 산점도(관계) · 라인(시간 추세)." },
+
+  { t: "고객 점수를 매긴다",
     pages: [
       { t: "세 가지 질문", say: "손님마다 세 가지를 묻습니다. <b>최근에 왔나(R)</b>, <b>자주 오나(F)</b>, <b>많이 쓰나(M)</b>. 아래는 계산을 보여 주는 <b>예시</b>이고, 기준일은 12월 10일입니다.",
         html: '<div class="cards c3">' +
@@ -437,7 +500,7 @@ const SCENES = [
     ],
     tell: "R = 기준일 − 마지막 구매일(작을수록 좋음), F = 영수증 수, M = 금액 합계. 줄 세워 1~5점으로 바꿉니다." },
 
-  { t: "고객 그룹 나누기",
+  { t: "그룹으로 나눈다",
     pages: [
       { t: "점수 조합으로 상자에 넣기", say: "R · F · M 점수 조합에 따라 손님을 <b>4개 이상</b>의 그룹에 넣습니다. 그룹 이름과 기준은 직접 정하고, 이유를 설명할 수 있어야 합니다. (아래 동그라미는 <b>예시</b>입니다.)",
         html: '<div class="seg">' +
@@ -451,17 +514,7 @@ const SCENES = [
     ],
     tell: "점수 조합으로 VIP · 단골 · 신규 · 이탈 위험처럼 4개 이상 그룹을 만들고, 그룹별 숫자로 특징을 설명합니다." },
 
-  { t: "차트 6종",
-    pages: [
-      { t: "차트마다 답하는 질문이 다르다", say: "여섯 종류를 <b>각각 1개 이상</b> 그립니다. 모든 차트에 <b>제목과 축 이름</b>이 있어야 합니다.",
-        html: '<div class="charts">' +
-          [["hist", "히스토그램", "값이 어디에 몰려 있나?", "주문금액 분포"], ["box", "박스플롯", "이상치가 얼마나 있나?", "이상치 처리 전후 비교"], ["bar", "막대그래프", "그룹마다 몇 명인가?", "그룹별 고객 수"],
-           ["heat", "히트맵", "어떤 값끼리 같이 움직이나?", "상관행렬"], ["scat", "산점도", "두 값은 어떤 관계인가?", "구매 횟수 vs 금액"], ["line", "라인차트", "시간에 따라 어떻게 변하나?", "월별 매출 추이"]]
-            .map(([k, h, q, u], i) => '<div class="in"' + D(i, .2) + ">" + MINI[k] + "<h5>" + h + "</h5><p>" + q + "</p><small>" + u + "</small></div>").join("") + "</div>" },
-    ],
-    tell: "히스토그램(분포) · 박스플롯(이상치) · 막대(개수) · 히트맵(상관) · 산점도(관계) · 라인(시간 추세)." },
-
-  { t: "인사이트 쓰는 법",
+  { t: "그룹별 전략을 제안한다",
     pages: [
       { t: "근거 → 실행 → 검증", say: "README의 인사이트는 <b>세 칸</b>이 모두 있어야 합니다. 숫자로 시작해서, 누구에게 무엇을 할지 정하고, 그 결론이 <b>틀릴 수도 있는 지점</b>까지 적습니다. (아래는 과제 문서의 예시입니다.)",
         html: FLOW(["근거<br><small>숫자 · 그래프 1개 이상</small>", "실행<br><small>대상 그룹 + 방법 + 기대 효과</small>", "검증<br><small>더 필요한 데이터 · 반증 가능성</small>"]) +
